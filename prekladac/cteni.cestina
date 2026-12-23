@@ -1,0 +1,1049 @@
+konst T_ŘÁDEK = 0
+konst T_ČÍSLO = 1
+konst T_TEXT = 2
+konst T_SLEP = 3
+konst T_JMÉNO = 4
+konst T_KLÍČ = 5
+konst T_ZNAK = 6
+konst T_KONEC = 7
+
+funkce množina(t)
+    nech v = {}
+    pro každý s v rozděl(t)
+        v[s] = pravda
+    konec
+    vrať v
+konec
+
+nech KLÍČOVÁ = množina("nech vypis pokud pak jinak konec dokud pro kazdy od do krok funkce vrat prerus pokracuj zaroven nebo neni pravda nepravda nic trida zkus chyt nakonec vyhod pouzij konst")
+nech NA_ZAČÁTKU = množina("opakuj vyber pripad")
+nech OTEVÍRÁ = množina("dokud pro funkce trida zkus opakuj vyber")
+nech SPECIÁLNÍ = množina("vytvor na_text plus minus krat deleno rovna_se mensi_nez")
+nech KONCE = množina("konec jinak chyt nakonec pripad")
+nech DVOJZNAKY = množina("== != <= >= => += -= *= /= //")
+nech JEDNOZNAKY = množina("+ - * / % ^ < > = ( ) [ ] { } , . : ; ?")
+nech PÍSMENA = {}
+nech CIFRY = množina("0 1 2 3 4 5 6 7 8 9")
+pro každý z v "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
+    PÍSMENA[z] = pravda
+konec
+nech normy = {}
+
+funkce norma(s)
+    nech n = získej(normy, s)
+    pokud n == nic pak
+        n = bez_háčků(malá(s))
+        normy[s] = n
+    konec
+    vrať n
+konec
+
+třída Neúplný je Chyba
+konec
+
+funkce potíž(ř, zpráva)
+    nech e = Chyba(zpráva)
+    e.řádek = ř
+    e.při_překladu = pravda
+    vyhoď e
+konec
+
+funkce neúplné(ř, zpráva)
+    nech e = Neúplný(zpráva)
+    e.řádek = ř
+    e.při_překladu = pravda
+    vyhoď e
+konec
+
+nech SKLÁDANÉ = {}
+funkce _skládané(znaménko, základ, hotové)
+    pro i od 0 do délka(základ) - 1
+        SKLÁDANÉ[základ[i] + znaménko] = hotové[i]
+    konec
+konec
+_skládané(znak(0x301), "aeiouyAEIOUY", "áéíóúýÁÉÍÓÚÝ")
+_skládané(znak(0x30c), "cdenrstzCDENRSTZ", "čďěňřšťžČĎĚŇŘŠŤŽ")
+_skládané(znak(0x30a), "uU", "ůŮ")
+
+funkce slož_háčky(t)
+    pokud hledej(t, znak(0x301)) < 0 zároveň hledej(t, znak(0x30c)) < 0 zároveň hledej(t, znak(0x30a)) < 0 pak
+        vrať t
+    konec
+    nech v = []
+    pro každý z v t
+        pokud délka(v) > 0 zároveň (v[-1] + z) v SKLÁDANÉ pak
+            v[-1] = SKLÁDANÉ[v[-1] + z]
+        jinak
+            přidej(v, z)
+        konec
+    konec
+    vrať spoj(v)
+konec
+
+nech lz = []
+nech li = 0
+nech ln = 0
+nech lř = 1
+nech lt = []
+nech lzas = []
+
+funkce _dej(druh_, s, původní, h)
+    přidej(lt, [druh_, s, původní, h, lř, nic])
+konec
+
+funkce je_písm(z)
+    pokud z v PÍSMENA pak
+        vrať pravda
+    konec
+    nech k = kód(z)
+    pokud k < 170 pak
+        vrať nepravda
+    konec
+    nech j = je_písmeno(z) nebo (k > 0x24f zároveň k < 0x2000 zároveň (k < 0x2b0 nebo k > 0x36f)) nebo k > 0x3040 zároveň k < 0xd800 nebo k == 0xdf
+    pokud j pak
+        PÍSMENA[z] = pravda
+    konec
+    vrať j
+konec
+
+funkce tokeny(zdroj, ř)
+    nech uloženo = [lz, li, ln, lř, lt, lzas]
+    lz = znaky(slož_háčky(zdroj))
+    ln = délka(lz)
+    přidej_všechny(lz, ["\n", "\n", "\n"])
+    li = 0
+    lř = ř
+    lt = []
+    lzas = []
+    dokud li < ln
+        nech c = lz[li]
+        pokud c == " " nebo c == "\t" pak
+            li += 1
+        jinak pokud c == "\n" pak
+            pokud délka(lzas) == 0 nebo lzas[-1] == "B" pak
+                _dej(T_ŘÁDEK, "\n", "\n", nic)
+            konec
+            lř += 1
+            li += 1
+        jinak pokud je_písm(c) pak
+            _slovo()
+        jinak pokud c v CIFRY pak
+            _číslo()
+        jinak pokud c == "#" pak
+            dokud lz[li] != "\n"
+                li += 1
+            konec
+        jinak pokud c == "\"" pak
+            _text(nepravda)
+        jinak pokud c == "$" zároveň lz[li + 1] == "\"" pak
+            li += 1
+            _text(pravda)
+        jinak pokud c v JEDNOZNAKY nebo c == "!" pak
+            _znak()
+        jinak
+            nech k = kód(c)
+            pokud k < 32 nebo k == 0xfeff nebo k == 0xa0 pak
+                li += 1
+            jinak
+                potíž(lř, "neznámý znak '" + c + "'")
+            konec
+        konec
+    konec
+    pokud délka(lzas) == 0 nebo lzas[-1] == "B" pak
+        _dej(T_ŘÁDEK, "\n", "\n", nic)
+    konec
+    _dej(T_KONEC, "", "", nic)
+    nech v = lt
+    lz, li, ln, lř, lt, lzas = uloženo
+    vrať v
+konec
+
+funkce _číslo()
+    nech zač = li
+    pokud lz[li] == "0" zároveň lz[li + 1] == "x" pak
+        li += 2
+        nech n = 0
+        nech k = 0
+        dokud pravda
+            nech c = hledej("0123456789abcdef", malá(lz[li]))
+            pokud c < 0 pak
+                přeruš
+            konec
+            n = n * 16 + c
+            k += 1
+            li += 1
+        konec
+        pokud k == 0 nebo k > 16 pak
+            potíž(lř, "divné šestnáctkové číslo")
+        konec
+        nech s = spoj(lz[zač:li])
+        _dej(T_ČÍSLO, s, s, n)
+        vrať
+    konec
+    nech cifry = []
+    dokud lz[li] v CIFRY nebo lz[li] == "_" zároveň lz[li + 1] v CIFRY
+        pokud lz[li] != "_" pak
+            přidej(cifry, lz[li])
+        konec
+        li += 1
+    konec
+    pokud lz[li] == "." zároveň lz[li + 1] v CIFRY pak
+        přidej(cifry, ".")
+        li += 1
+        dokud lz[li] v CIFRY nebo lz[li] == "_" zároveň lz[li + 1] v CIFRY
+            pokud lz[li] != "_" pak
+                přidej(cifry, lz[li])
+            konec
+            li += 1
+        konec
+    konec
+    nech s = spoj(lz[zač:li])
+    _dej(T_ČÍSLO, s, s, číslo(spoj(cifry)))
+konec
+
+funkce _text(slep)
+    nech zač_ř = lř
+    nech dlouhý = lz[li + 1] == "\"" zároveň lz[li + 2] == "\""
+    li += 1
+    pokud dlouhý pak
+        li += 2
+        pokud kód(lz[li]) == 13 pak
+            li += 1
+        konec
+        pokud lz[li] == "\n" pak
+            li += 1
+            lř += 1
+        konec
+    konec
+    nech b = []
+    nech části = []
+    dokud pravda
+        pokud li >= ln nebo (lz[li] == "\n" zároveň není dlouhý) pak
+            pokud dlouhý pak
+                neúplné(zač_ř, "text nemá koncové uvozovky")
+            konec
+            potíž(lř, "text nemá koncové uvozovky")
+        konec
+        nech c = lz[li]
+        pokud c == "\n" pak
+            lř += 1
+        konec
+        pokud c == "\"" zároveň (není dlouhý nebo (lz[li + 1] == "\"" zároveň lz[li + 2] == "\"")) pak
+            li += dlouhý ? 3 : 1
+            přeruš
+        konec
+        pokud c == "\\" zároveň lz[li + 1] != "\n" pak
+            li += 1
+            nech d = lz[li]
+            pokud d == "n" pak
+                přidej(b, "\n")
+            jinak pokud d == "t" pak
+                přidej(b, "\t")
+            jinak pokud d == "\"" nebo d == "\\" nebo (slep zároveň (d == "{" nebo d == "}")) pak
+                přidej(b, d)
+            jinak
+                přidej(b, "\\")
+                přidej(b, d)
+            konec
+            li += 1
+            pokračuj
+        konec
+        pokud slep zároveň c == "{" pak
+            přidej(části, [nepravda, spoj(b), lř])
+            b = []
+            li += 1
+            nech a = li
+            nech hl = 1
+            nech uv = nepravda
+            dokud pravda
+                nech d = lz[li]
+                pokud li >= ln nebo d == "\n" pak
+                    potíž(lř, "v textu chybí }")
+                konec
+                pokud d == "\"" pak
+                    uv = není uv
+                jinak pokud není uv pak
+                    pokud d == "{" pak
+                        hl += 1
+                    jinak pokud d == "}" pak
+                        hl -= 1
+                        pokud hl == 0 pak
+                            přeruš
+                        konec
+                    konec
+                konec
+                li += 1
+            konec
+            přidej(části, [pravda, spoj(lz[a:li]), lř])
+            li += 1
+            pokračuj
+        konec
+        přidej(b, c)
+        li += 1
+    konec
+    nech t = spoj(b)
+    pokud slep pak
+        přidej(části, [nepravda, t, lř])
+        _dej(T_SLEP, "text", "text", nic)
+        lt[-1][5] = části
+    jinak
+        _dej(T_TEXT, t, t, t)
+    konec
+konec
+
+funkce _slovo()
+    nech zač = li
+    dokud je_písm(lz[li]) nebo lz[li] v CIFRY
+        li += 1
+    konec
+    nech s = spoj(lz[zač:li])
+    nech k = norma(s)
+    nech pd = T_ŘÁDEK
+    nech ps = ""
+    pokud délka(lt) > 0 pak
+        pd = lt[-1][0]
+        ps = lt[-1][1]
+    konec
+    nech klíč = k v KLÍČOVÁ zároveň není (pd == T_ZNAK zároveň ps == ".")
+    pokud k v NA_ZAČÁTKU zároveň (pd == T_ŘÁDEK nebo (pd == T_KLÍČ zároveň ps == "pak") nebo (pd == T_ZNAK zároveň ps == ";")) pak
+        nech j = li
+        dokud lz[j] == " " nebo lz[j] == "\t"
+            j += 1
+        konec
+        pokud j > li pak
+            nech c = lz[j]
+            klíč = je_písm(c) nebo c v CIFRY nebo c == "\"" nebo c == "$" nebo (k == "pripad" zároveň c v "-([")
+        konec
+    konec
+    pokud není klíč pak
+        _dej(T_JMÉNO, s, s, nic)
+        vrať
+    konec
+    nech j = li
+    dokud lz[j] == " "
+        j += 1
+    konec
+    pokud lz[j] == ":" pak
+        _dej(T_KLÍČ, k, s, nic)
+        vrať
+    konec
+    pokud k v OTEVÍRÁ nebo (k == "pokud" zároveň není (pd == T_KLÍČ zároveň ps == "jinak")) pak
+        přidej(lzas, "B")
+    jinak pokud k == "konec" zároveň délka(lzas) > 0 zároveň lzas[-1] == "B" pak
+        odeber(lzas)
+    konec
+    _dej(T_KLÍČ, k, s, nic)
+konec
+
+funkce _znak()
+    nech s = lz[li]
+    nech d = s + lz[li + 1]
+    pokud s == "." zároveň lz[li + 1] == "." zároveň lz[li + 2] == "." pak
+        s = "..."
+    jinak pokud d v DVOJZNAKY pak
+        s = d
+    jinak pokud s == "!" pak
+        potíž(lř, "neznámý znak '!'")
+    konec
+    li += délka(s)
+    pokud s == "(" nebo s == "[" nebo s == "{" pak
+        přidej(lzas, "(")
+    jinak pokud s == ")" nebo s == "]" nebo s == "}" pak
+        nech j = délka(lzas) - 1
+        dokud j >= 0
+            pokud lzas[j] == "(" pak
+                lzas = lzas[:j]
+                přeruš
+            konec
+            j -= 1
+        konec
+    konec
+    _dej(T_ZNAK, s, s, nic)
+konec
+
+nech pt = []
+nech pi = 0
+nech pd = 0
+nech ps = ""
+nech p_funkcí = 0
+nech p_smyček = 0
+nech p_rodiče = []
+nech tříd = 0
+
+funkce _na(i)
+    pi = i
+    nech t = pt[i]
+    pd = t[0]
+    ps = t[1]
+konec
+
+funkce U(typ, ř, jm, děti)
+    vrať [typ, ř, jm, děti, nic, nic, nepravda, nic]
+konec
+
+funkce U_hodnota(ř, h)
+    vrať ["hodnota", ř, nic, [], nic, nic, nepravda, h]
+konec
+
+funkce strom(zdroj, ř = 1)
+    pt = tokeny(zdroj, ř)
+    p_funkcí = 0
+    p_smyček = 0
+    p_rodiče = []
+    _na(0)
+    nech b = U("blok", ř, nic, [])
+    dokud pravda
+        dokud vezmi("\n") nebo vezmi(";")
+        konec
+        pokud pd == T_KONEC pak
+            vrať b
+        konec
+        přidej(b[3], příkaz())
+        pokud není vezmi(";") pak
+            chci("\n")
+        konec
+    konec
+konec
+
+funkce je(s)
+    vrať ps == s zároveň (pd == T_ZNAK nebo pd == T_KLÍČ nebo pd == T_ŘÁDEK)
+konec
+
+funkce vezmi(s)
+    pokud ps == s zároveň (pd == T_ZNAK nebo pd == T_KLÍČ nebo pd == T_ŘÁDEK) pak
+        _na(pi + 1)
+        vrať pravda
+    konec
+    vrať nepravda
+konec
+
+funkce ř_teď() vrať pt[pi][4] konec
+
+funkce selhání(čekal)
+    pokud pd == T_KONEC pak
+        neúplné(ř_teď(), "program skončil předčasně, chybí " + čekal)
+    konec
+    potíž(ř_teď(), "čekal jsem " + čekal + ", ale je tu " + (pd == T_ŘÁDEK ? "konec řádku" : "'" + pt[pi][2] + "'"))
+konec
+
+funkce chci(s)
+    pokud není vezmi(s) pak
+        selhání(s == "\n" ? "konec řádku" : "'" + s + "'")
+    konec
+konec
+
+funkce jméno_()
+    pokud pd != T_JMÉNO pak
+        selhání("jméno")
+    konec
+    nech s = ps
+    _na(pi + 1)
+    vrať s
+konec
+
+funkce slovo(s)
+    pokud pd == T_JMÉNO zároveň norma(ps) == s pak
+        _na(pi + 1)
+        vrať pravda
+    konec
+    vrať nepravda
+konec
+
+funkce konec_příkazu()
+    vrať pd == T_KONEC nebo pd == T_ŘÁDEK nebo (pd == T_ZNAK zároveň ps == ";") nebo (pd == T_KLÍČ zároveň ps v KONCE)
+konec
+
+funkce odděl()
+    pokud vezmi("\n") nebo vezmi(";") nebo konec_příkazu() pak
+        vrať
+    konec
+    chci("\n")
+konec
+
+funkce blok(konce)
+    nech b = U("blok", ř_teď(), nic, [])
+    dokud pravda
+        dokud vezmi("\n") nebo vezmi(";")
+        konec
+        pokud pd == T_KLÍČ zároveň ps v konce pak
+            vrať b
+        konec
+        pokud pd == T_KONEC pak
+            selhání("'konec'")
+        konec
+        přidej(b[3], příkaz())
+        odděl()
+    konec
+konec
+
+nech DO_KONCE = {konec: 1}
+nech DO_JINAK = {jinak: 1, konec: 1}
+
+funkce tělo()
+    p_smyček += 1
+    nech b = blok(DO_KONCE)
+    p_smyček -= 1
+    _na(pi + 1)
+    vrať b
+konec
+
+funkce jména()
+    nech v = [jméno_()]
+    dokud vezmi(",")
+        přidej(v, jméno_())
+    konec
+    vrať v
+konec
+
+funkce _p_nech(u, k)
+    u[0] = "nech"
+    u[6] = k
+    u[4] = jména()
+    pokud není k zároveň délka(u[4]) == 1 zároveň konec_příkazu() pak
+        u[3] = [U_hodnota(u[1], nic)]
+        vrať u
+    konec
+    chci("=")
+    u[3] = [výrazy()]
+    vrať u
+konec
+
+funkce _p_vypis(u)
+    pokud není konec_příkazu() pak
+        u[3] = seznam()
+    konec
+    vrať u
+konec
+
+funkce _p_pokud(u)
+    nech podm = výraz()
+    vezmi("pak")
+    u[3] = [podm, blok(DO_JINAK), nic]
+    pokud vezmi("jinak") pak
+        nech ř = ř_teď()
+        pokud vezmi("pokud") pak
+            u[3][2] = U("blok", ř, nic, [_p_pokud(U("pokud", ř, nic, []))])
+            vrať u
+        konec
+        u[3][2] = blok(DO_KONCE)
+    konec
+    chci("konec")
+    vrať u
+konec
+
+funkce _p_dokud(u)
+    přidej(u[3], výraz())
+    přidej(u[3], tělo())
+    vrať u
+konec
+
+funkce _p_opakuj(u)
+    přidej(u[3], výraz())
+    slovo("krat")
+    přidej(u[3], tělo())
+    vrať u
+konec
+
+funkce _p_pro(u)
+    pokud vezmi("kazdy") pak
+        u[0] = "prokazdy"
+        u[4] = jména()
+        pokud délka(u[4]) > 2 pak
+            potíž(u[1], "pro každý může mít nejvýš dvě proměnné")
+        konec
+        pokud není slovo("v") zároveň není slovo("ve") pak
+            selhání("'v'")
+        konec
+        přidej(u[3], výraz())
+        přidej(u[3], tělo())
+        vrať u
+    konec
+    u[2] = jméno_()
+    chci("od")
+    přidej(u[3], výraz())
+    chci("do")
+    přidej(u[3], výraz())
+    přidej(u[3], vezmi("krok") ? výraz() : U_hodnota(u[1], 1))
+    přidej(u[3], tělo())
+    vrať u
+konec
+
+funkce _p_vyber(u)
+    přidej(u[3], výraz())
+    dokud vezmi("\n") nebo vezmi(";")
+    konec
+    dokud je("pripad")
+        nech c = U("pripad", ř_teď(), nic, [])
+        _na(pi + 1)
+        c[3] = seznam()
+        vezmi("pak")
+        přidej(c[3], blok({pripad: 1, jinak: 1, konec: 1}))
+        přidej(u[3], c)
+    konec
+    pokud vezmi("jinak") pak
+        přidej(u[3], blok(DO_KONCE))
+    konec
+    chci("konec")
+    vrať u
+konec
+
+funkce _p_zkus(u)
+    u[3] = [blok({chyt: 1, nakonec: 1, konec: 1}), nic, nic]
+    pokud vezmi("chyt") pak
+        pokud pd == T_JMÉNO pak
+            u[2] = jméno_()
+        konec
+        u[3][1] = blok({nakonec: 1, konec: 1})
+    konec
+    pokud vezmi("nakonec") pak
+        u[3][2] = blok(DO_KONCE)
+    konec
+    pokud u[3][1] == nic zároveň u[3][2] == nic pak
+        selhání("'chyť'")
+    konec
+    chci("konec")
+    vrať u
+konec
+
+funkce _p_pouzij(u)
+    pokud pd != T_TEXT pak
+        selhání("jméno souboru v uvozovkách")
+    konec
+    u[2] = ps
+    _na(pi + 1)
+    pokud slovo("jako") pak
+        u[4] = [jméno_()]
+    konec
+    vrať u
+konec
+
+funkce _p_vrat(u)
+    pokud p_funkcí == 0 pak
+        potíž(u[1], "'vrať' může být jen uvnitř funkce")
+    konec
+    přidej(u[3], konec_příkazu() ? U_hodnota(u[1], nic) : výrazy())
+    vrať u
+konec
+
+funkce _p_vyhod(u)
+    přidej(u[3], výraz())
+    vrať u
+konec
+
+funkce _p_skok(u)
+    pokud p_smyček == 0 pak
+        potíž(u[1], "'přeruš' a 'pokračuj' mohou být jen uvnitř cyklu")
+    konec
+    vrať u
+konec
+
+funkce _p_funkce(u)
+    pokud pd != T_JMÉNO pak
+        vrať nic
+    konec
+    nech jm = jméno_()
+    vrať U("fdecl", u[1], jm, [funkce_do(u[1], jm, nepravda)])
+konec
+
+nech PŘÍKAZY = {
+    nech: u => _p_nech(u, nepravda), konst: u => _p_nech(u, pravda), vypis: _p_vypis, pokud: _p_pokud,
+    dokud: _p_dokud, opakuj: _p_opakuj, pro: _p_pro, vyber: _p_vyber, funkce: _p_funkce, trida: u => _p_trida(u),
+    zkus: _p_zkus, vyhod: _p_vyhod, pouzij: _p_pouzij, vrat: _p_vrat, prerus: _p_skok, pokracuj: _p_skok
+}
+
+funkce příkaz()
+    nech ř = ř_teď()
+    nech u = U(ps, ř, nic, [])
+    pokud pd == T_KLÍČ zároveň ps v PŘÍKAZY pak
+        nech f = PŘÍKAZY[ps]
+        _na(pi + 1)
+        nech v = f(u)
+        pokud v != nic pak
+            vrať v
+        konec
+        _na(pi - 1)
+    konec
+    nech v = výraz()
+    nech cíle = [v]
+    dokud vezmi(",")
+        přidej(cíle, výraz())
+    konec
+    pokud vezmi("=") pak
+        pro každý c v cíle
+            cíl_v_pořádku(c, ř)
+        konec
+        přidej(cíle, výrazy())
+        vrať U("prirad", ř, nic, cíle)
+    konec
+    pokud délka(cíle) > 1 pak
+        selhání("'='")
+    konec
+    pokud pd == T_ZNAK zároveň (ps == "+=" nebo ps == "-=" nebo ps == "*=" nebo ps == "/=") pak
+        cíl_v_pořádku(v, ř)
+        nech op = ps[0]
+        _na(pi + 1)
+        vrať U("priop", ř, op, [v, výraz()])
+    konec
+    vrať U("vyraz", ř, nic, cíle)
+konec
+
+funkce cíl_v_pořádku(c, ř)
+    pokud c[0] != "jmeno" zároveň c[0] != "index" zároveň c[0] != "pole" pak
+        potíž(ř, "přiřadit jde jen do proměnné, prvku seznamu nebo slovníku a do vlastnosti objektu")
+    konec
+konec
+
+funkce parametry()
+    nech v = []
+    dokud není je(")")
+        pokud délka(v) > 0 pak
+            chci(",")
+            pokud v[-1][2] pak
+                selhání("')', parametr s ... musí být poslední")
+            konec
+        konec
+        nech zbytek = vezmi("...")
+        nech q = [jméno_(), nic, zbytek]
+        pokud není zbytek zároveň vezmi("=") pak
+            q[1] = výraz()
+        jinak pokud není zbytek zároveň délka(v) > 0 zároveň v[-1][1] != nic pak
+            selhání("'=', za nepovinným parametrem nemůže být povinný")
+        konec
+        přidej(v, q)
+    konec
+    _na(pi + 1)
+    vrať v
+konec
+
+funkce funkce_do(ř, jm, metoda)
+    nech f = U("funkce", ř, jm, [])
+    chci("(")
+    f[5] = parametry()
+    pokud metoda pak
+        vlož_na(f[5], 0, ["toto", nic, nepravda])
+        f[6] = pravda
+    konec
+    nech stará = p_smyček
+    p_smyček = 0
+    p_funkcí += 1
+    přidej(f[3], blok(DO_KONCE))
+    _na(pi + 1)
+    p_funkcí -= 1
+    p_smyček = stará
+    vrať f
+konec
+
+funkce kanon(jm)
+    nech n = norma(jm)
+    vrať n v SPECIÁLNÍ ? n : jm
+konec
+
+funkce _p_trida(u)
+    u[0] = "trida"
+    u[2] = jméno_()
+    nech rodič_ = nic
+    pokud vezmi("(") pak
+        rodič_ = výraz()
+        chci(")")
+    jinak pokud slovo("je") pak
+        rodič_ = výraz()
+    konec
+    přidej(u[3], nic)
+    nech obal = u
+    nech skryté = ""
+    pokud rodič_ != nic pak
+        tříd += 1
+        skryté = "#rodic" + tříd
+        u[3][0] = U("jmeno", u[1], skryté, [])
+        nech n = U("nech", u[1], nic, [rodič_])
+        n[4] = [skryté]
+        obal = U("blok", u[1], nic, [n, u])
+    konec
+    přidej(p_rodiče, skryté)
+    dokud pravda
+        dokud vezmi("\n") nebo vezmi(";")
+        konec
+        pokud vezmi("konec") pak
+            přeruš
+        konec
+        nech ř = ř_teď()
+        pokud vezmi("funkce") pak
+            nech jm = kanon(jméno_())
+            přidej(u[3], U("fdecl", ř, jm, [funkce_do(ř, jm, pravda)]))
+        jinak pokud vezmi("nech") nebo vezmi("konst") pak
+            nech jm = jméno_()
+            chci("=")
+            přidej(u[3], U("nech", ř, jm, [výraz()]))
+        jinak
+            selhání("'funkce', 'nech' nebo 'konec'")
+        konec
+        odděl()
+    konec
+    odeber(p_rodiče)
+    vrať obal
+konec
+
+funkce seznam()
+    nech v = [výraz()]
+    dokud vezmi(",")
+        přidej(v, výraz())
+    konec
+    vrať v
+konec
+
+funkce výrazy()
+    nech ř = ř_teď()
+    nech v = seznam()
+    vrať délka(v) == 1 ? v[0] : U("seznam", ř, nic, v)
+konec
+
+funkce lambda()
+    nech ř = ř_teď()
+    nech par = nic
+    pokud pd == T_JMÉNO pak
+        nech d = pt[pi + 1]
+        pokud d[0] != T_ZNAK nebo d[1] != "=>" pak
+            vrať nic
+        konec
+        par = [[jméno_(), nic, nepravda]]
+    jinak
+        nech hl = 0
+        nech j = pi
+        nech n = délka(pt) - 1
+        dokud j < n
+            nech t = pt[j]
+            pokud t[0] == T_ZNAK pak
+                pokud t[1] == "(" nebo t[1] == "[" nebo t[1] == "{" pak
+                    hl += 1
+                jinak pokud t[1] == ")" nebo t[1] == "]" nebo t[1] == "}" pak
+                    hl -= 1
+                    pokud hl == 0 pak
+                        přeruš
+                    konec
+                konec
+            konec
+            j += 1
+        konec
+        nech t = pt[j < n ? j + 1 : n]
+        pokud t[0] != T_ZNAK nebo t[1] != "=>" pak
+            vrať nic
+        konec
+        _na(pi + 1)
+        par = parametry()
+    konec
+    chci("=>")
+    p_funkcí += 1
+    nech v = výraz()
+    p_funkcí -= 1
+    nech f = U("funkce", ř, "", [U("blok", ř, nic, [U("vrat", ř, nic, [v])])])
+    f[5] = par
+    vrať f
+konec
+
+funkce výraz()
+    pokud pd == T_JMÉNO nebo (pd == T_ZNAK zároveň ps == "(") pak
+        nech f = lambda()
+        pokud f != nic pak
+            vrať f
+        konec
+    konec
+    nech v = úroveň(0)
+    pokud je("?") pak
+        nech ř = ř_teď()
+        _na(pi + 1)
+        nech a = výraz()
+        chci(":")
+        vrať U("ternar", ř, nic, [v, a, výraz()])
+    konec
+    vrať v
+konec
+
+nech PRIORITY = [{nebo: 1}, {zaroven: 1}, {"==": 1, "!=": 1}, {"<": 1, ">": 1, "<=": 1, ">=": 1}, {"+": 1, "-": 1}, {"*": 1, "/": 1, "%": 1, "//": 1}]
+nech ZA_NENÍ = {v: 1, ve: 1, je: 1}
+
+funkce úroveň(n)
+    pokud n == 6 pak
+        vrať unární()
+    konec
+    nech a = úroveň(n + 1)
+    dokud pravda
+        nech ř = ř_teď()
+        pokud (pd == T_ZNAK nebo pd == T_KLÍČ) zároveň ps v PRIORITY[n] pak
+            nech s = ps
+            _na(pi + 1)
+            a = U(n < 2 ? s : "op", ř, s, [a, úroveň(n + 1)])
+            pokračuj
+        konec
+        pokud n != 2 pak
+            vrať a
+        konec
+        nech neg = nepravda
+        pokud je("neni") zároveň pt[pi + 1][0] == T_JMÉNO zároveň pt[pi + 1][1] v ZA_NENÍ pak
+            neg = pravda
+            _na(pi + 1)
+        konec
+        pokud pd != T_JMÉNO pak
+            vrať a
+        konec
+        nech u = nic
+        pokud slovo("v") nebo slovo("ve") pak
+            u = U("obsahuje", ř, nic, [a, úroveň(3)])
+        jinak pokud slovo("je") pak
+            u = U("jetypu", ř, nic, [a, úroveň(3)])
+        jinak
+            vrať a
+        konec
+        a = neg ? U("neni", ř, nic, [u]) : u
+    konec
+konec
+
+funkce unární()
+    nech ř = ř_teď()
+    pokud vezmi("-") pak
+        vrať U("minus", ř, nic, [unární()])
+    konec
+    pokud vezmi("neni") pak
+        vrať U("neni", ř, nic, [úroveň(2)])
+    konec
+    nech z = přípony(atom())
+    pokud je("^") pak
+        ř = ř_teď()
+        _na(pi + 1)
+        vrať U("op", ř, "^", [z, unární()])
+    konec
+    vrať z
+konec
+
+funkce argumenty_do(v)
+    pokud není je(")") pak
+        přidej(v, výraz())
+        dokud vezmi(",")
+            přidej(v, výraz())
+        konec
+    konec
+    chci(")")
+    vrať v
+konec
+
+funkce přípony(v)
+    dokud pd == T_ZNAK
+        nech ř = ř_teď()
+        pokud vezmi("(") pak
+            v = U("volani", ř, nic, argumenty_do([v]))
+        jinak pokud vezmi("[") pak
+            nech a = nic
+            nech b = nic
+            pokud není je(":") pak
+                a = výraz()
+                pokud vezmi("]") pak
+                    v = U("index", ř, nic, [v, a])
+                    pokračuj
+                konec
+            konec
+            chci(":")
+            pokud není je("]") pak
+                b = výraz()
+            konec
+            chci("]")
+            v = U("rez", ř, nic, [v, a, b])
+        jinak pokud vezmi(".") pak
+            nech jm = kanon(jméno_())
+            pokud v[0] == "jmeno" zároveň délka(p_rodiče) > 0 zároveň norma(v[2]) == "rodic" pak
+                pokud p_rodiče[-1] == "" pak
+                    potíž(ř, "třída nemá rodiče")
+                konec
+                chci("(")
+                v = U("rodic", ř, jm, argumenty_do([U("jmeno", ř, p_rodiče[-1], []), U("jmeno", ř, "toto", [])]))
+            jinak pokud vezmi("(") pak
+                v = U("metoda", ř, jm, argumenty_do([v]))
+            jinak
+                v = U("pole", ř, jm, [v])
+            konec
+        jinak
+            vrať v
+        konec
+    konec
+    vrať v
+konec
+
+funkce atom()
+    nech t = pt[pi]
+    nech ř = t[4]
+    pokud pd == T_JMÉNO pak
+        _na(pi + 1)
+        vrať U("jmeno", ř, t[1], [])
+    konec
+    pokud pd == T_ČÍSLO nebo pd == T_TEXT pak
+        _na(pi + 1)
+        vrať U_hodnota(ř, t[3])
+    konec
+    pokud pd == T_SLEP pak
+        _na(pi + 1)
+        nech u = U("slep", ř, nic, [])
+        pro každý c v t[5]
+            pokud c[0] pak
+                nech uloženo = [pt, pi]
+                pt = tokeny(c[1], c[2])
+                _na(0)
+                přidej(u[3], výraz())
+                vezmi("\n")
+                pokud pd != T_KONEC pak
+                    selhání("'}'")
+                konec
+                pt = uloženo[0]
+                _na(uloženo[1])
+            jinak pokud c[1] != "" pak
+                přidej(u[3], U_hodnota(ř, c[1]))
+            konec
+        konec
+        vrať u
+    konec
+    pokud vezmi("(") pak
+        nech v = výraz()
+        chci(")")
+        vrať v
+    konec
+    pokud vezmi("[") pak
+        nech u = U("seznam", ř, nic, [])
+        dokud není je("]")
+            přidej(u[3], výraz())
+            pokud není vezmi(",") pak
+                přeruš
+            konec
+        konec
+        chci("]")
+        vrať u
+    konec
+    pokud vezmi("{") pak
+        nech u = U("slovnik", ř, nic, [])
+        dokud není je("}")
+            nech d = pt[pi + 1 < délka(pt) ? pi + 1 : pi]
+            pokud (pd == T_JMÉNO nebo pd == T_KLÍČ) zároveň d[0] == T_ZNAK zároveň d[1] == ":" pak
+                přidej(u[3], U_hodnota(ř_teď(), pt[pi][2]))
+                _na(pi + 1)
+            jinak
+                přidej(u[3], výraz())
+            konec
+            chci(":")
+            přidej(u[3], výraz())
+            pokud není vezmi(",") pak
+                přeruš
+            konec
+        konec
+        chci("}")
+        vrať u
+    konec
+    pokud vezmi("pravda") pak
+        vrať U_hodnota(ř, pravda)
+    konec
+    pokud vezmi("nepravda") pak
+        vrať U_hodnota(ř, nepravda)
+    konec
+    pokud vezmi("nic") pak
+        vrať U_hodnota(ř, nic)
+    konec
+    pokud vezmi("funkce") pak
+        vrať funkce_do(ř, "", nepravda)
+    konec
+    selhání("výraz")
+konec

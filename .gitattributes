@@ -1,0 +1,7 @@
+*.cestina text eol=lf
+*.go text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.exe binary
+*.png binary
+*.ico binary

@@ -1,0 +1,257 @@
+použij "obraz.cestina"
+
+konst VERZE = "2.3"
+
+nech NÁPOVĚDA = """
+Čeština, programovací jazyk s českými klíčovými slovy
+
+  cestina                          interaktivní režim, příkazy píšeš rovnou
+  cestina program.cestina          spustí program
+  cestina sestav program.cestina   vyrobí samostatný program.exe
+  cestina sestav hra.cestina --bez-konzole   totéž bez černého okna (pro hry s vlastním oknem)
+  cestina zkontroluj program.cestina   jen najde chyby v zápisu
+  cestina verze
+
+V interaktivním režimu:
+  spusť C:/cesta/program.cestina
+  sestav C:/cesta/program.cestina
+  nápověda
+  konec
+"""
+
+funkce do_chyb(t) __do_chyb(t + "\n") konec
+
+funkce načti_program(cesta)
+    nech c = najdi_soubor(cesta)
+    pokud __existuje(c) != 1 pak
+        do_chyb($"Chyba: soubor '{cesta}' nejde otevřít")
+        vrať nic
+    konec
+    vrať [c, čti_soubor(c)]
+konec
+
+funkce spusť_soubor(cesta, do_složky)
+    nech p = načti_program(cesta)
+    pokud p == nic pak
+        vrať 1
+    konec
+    pokud není __nativni() pak
+        vyhoď "spouštět umí jen samostatná Čeština"
+    konec
+    moduly = {}
+    soubory_jmen = []
+    soubory_zdrojů = []
+    nech stav = __jit_stav()
+    nech výsledek = 0
+    nech původní = __slozka()
+    nech moje = složka(p[0])
+    pokud moje != "" zároveň není je_absolutní(moje) pak
+        moje = původní + "/" + moje
+    konec
+    __nastav_slozku(moje == "" ? původní + "/" : moje)
+    pokud do_složky zároveň moje != "" pak
+        __do_slozky(moje)
+        p[0] = moje + p[0][délka(složka(p[0])):]
+    konec
+    zkus
+        __jit_spust(přelož_do_paměti(Modul("", p[0]), p[1], nepravda))
+    chyť e
+        do_chyb(popiš_chybu(e, soubory_jmen, soubory_zdrojů))
+        výsledek = 1
+    konec
+    __splachni()
+    __jit_zahod(stav[0], stav[1])
+    __do_slozky(původní)
+    vrať výsledek
+konec
+
+funkce holé_jméno(c)
+    c = c[délka(složka(c)):]
+    pro každý p v [".txt", ".cestina"]
+        pokud končí(c, p) pak
+            c = c[:délka(c) - délka(p)]
+        konec
+    konec
+    vrať c
+konec
+
+funkce sestav(cesta, výstup, windows)
+    nech p = načti_program(cesta)
+    pokud p == nic pak
+        vrať 1
+    konec
+    nech jm = holé_jméno(p[0])
+    pokud výstup == nic pak
+        výstup = složka(p[0]) + jm + (windows ? ".exe" : "")
+    konec
+    zkus
+        nech start = přelož_program(p[0], p[1], windows)
+        nech b = windows ? obraz_windows(start, jm) : obraz_linux(start)
+        pokud není __zapis_soubor(výstup, z_bajtů(b), nepravda) pak
+            do_chyb($"Chyba: do souboru '{výstup}' nejde zapsat (neběží zrovna?)")
+            vrať 1
+        konec
+        __spustitelny(výstup)
+        vypiš $"Hotovo: {výstup} ({(délka(b) + 1023) // 1024} kB)"
+    chyť e
+        pokud není má_vlastnost(e, "při_překladu") pak
+            vyhoď e
+        konec
+        do_chyb(popiš_chybu(e, soubory_jmen, soubory_zdrojů))
+        vrať 1
+    konec
+    vrať 0
+konec
+
+funkce zkontroluj(cesta)
+    nech p = načti_program(cesta)
+    pokud p == nic pak
+        vrať 1
+    konec
+    zkus
+        přelož_program(p[0], p[1], pravda)
+    chyť e
+        pokud není má_vlastnost(e, "při_překladu") pak
+            vyhoď e
+        konec
+        do_chyb(popiš_chybu(e, soubory_jmen, soubory_zdrojů))
+        vrať 1
+    konec
+    vypiš "V zápisu programu není chyba."
+    vrať 0
+konec
+
+funkce bez_uvozovek(t)
+    t = ořež(t)
+    pokud délka(t) > 1 zároveň t[0] == "\"" zároveň t[-1] == "\"" pak
+        vrať t[1:-1]
+    konec
+    vrať t
+konec
+
+funkce příkaz_okna(řádek)
+    nech t = ořež(řádek)
+    nech i = hledej(t, " ")
+    nech slovo_ = norma(i < 0 ? t : t[:i])
+    nech zbytek = i < 0 ? "" : ořež(t[i:])
+    pokud (slovo_ == "spust" nebo slovo_ == "sestav" nebo slovo_ == "zkontroluj") zároveň není začíná(zbytek, "=") zároveň není začíná(zbytek, "(") pak
+        vrať [slovo_, bez_uvozovek(zbytek)]
+    konec
+    pokud (slovo_ == "napoveda" nebo slovo_ == "konec") zároveň zbytek == "" pak
+        vrať [slovo_, ""]
+    konec
+    pokud končí(malá(bez_uvozovek(t)), ".cestina") zároveň není ("\"" v bez_uvozovek(t)) zároveň není ("(" v t) pak
+        vrať ["spust", bez_uvozovek(t)]
+    konec
+    vrať nic
+konec
+
+funkce interaktivně()
+    vypiš "Čeština " + VERZE + ". Piš příkazy, prázdný řádek zruší rozepsaný blok, Ctrl+C ukončí."
+    vypiš "Program ze souboru spustíš takhle: spusť C:/cesta/k/souboru.cestina   (víc napíše nápověda)"
+    nech m = nic
+    nech zásobník = ""
+    nech moje = [{}, [], []]
+    dokud pravda
+        nech řádek = __vstup(zásobník == "" ? ">>> " : "... ")
+        pokud řádek == nic pak
+            vypiš
+            vrať
+        konec
+        pokud zásobník != "" zároveň ořež(řádek) == "" pak
+            zásobník = ""
+            pokračuj
+        konec
+        pokud zásobník == "" pak
+            nech p = příkaz_okna(řádek)
+            pokud p != nic pak
+                pokud p[0] == "konec" pak
+                    vrať
+                konec
+                pokud p[0] == "napoveda" pak
+                    piš(NÁPOVĚDA)
+                jinak pokud p[1] == "" pak
+                    vypiš $"Napiš za to cestu k souboru, třeba: {rozděl(ořež(řádek))[0]} C:/programy/hra.cestina"
+                jinak pokud p[0] == "spust" pak
+                    spusť_soubor(p[1], pravda)
+                jinak pokud p[0] == "sestav" pak
+                    sestav(p[1], nic, __windows())
+                jinak
+                    zkontroluj(p[1])
+                konec
+                pokračuj
+            konec
+        konec
+        zásobník += řádek + "\n"
+        moduly, soubory_jmen, soubory_zdrojů = moje
+        pokud m == nic pak
+            m = Modul("", "")
+        konec
+        zkus
+            nech h = __jit_spust(přelož_do_paměti(m, zásobník, pravda))
+            pokud h != nic pak
+                vypiš zápis(h)
+            konec
+            zásobník = ""
+        chyť e
+            pokud není e je Neúplný pak
+                vypiš popiš_chybu(e, soubory_jmen, soubory_zdrojů)
+                zásobník = ""
+            konec
+        konec
+        moje = [moduly, soubory_jmen, soubory_zdrojů]
+    konec
+konec
+
+funkce hlavní()
+    nech a = argumenty()
+    nech windows = __windows()
+    nech b = []
+    nech zdroje = nepravda
+    pro každý x v a
+        pokud zdroje pak
+            nastav_zdroje(x + "/")
+            zdroje = nepravda
+        jinak pokud x == "--zdroje" zároveň délka(a) > 1 pak
+            zdroje = pravda
+        jinak pokud x == "--linux" zároveň délka(a) > 1 pak
+            windows = nepravda
+        jinak pokud x == "--windows" zároveň délka(a) > 1 pak
+            windows = pravda
+        jinak pokud x == "--bez-konzole" pak
+            bez_konzole = pravda
+        jinak pokud x == "--bez-radku" pak
+            bez_řádků = pravda
+        jinak
+            přidej(b, x)
+        konec
+    konec
+    pokud délka(b) == 0 pak
+        interaktivně()
+        vrať 0
+    konec
+    nech p = norma(b[0])
+    pokud p == "sestav" nebo p == "zkontroluj" pak
+        pokud délka(b) < 2 pak
+            do_chyb("Chybí jméno souboru, třeba: cestina " + b[0] + " hra.cestina")
+            vrať 1
+        konec
+        vrať p == "sestav" ? sestav(b[1], získej_prvek(b, 2, nic), windows) : zkontroluj(b[1])
+    konec
+    pokud p == "verze" pak
+        vypiš "Čeština " + VERZE
+        vrať 0
+    konec
+    pokud p == "napoveda" nebo p == "--help" nebo p == "-h" nebo p == "/?" pak
+        piš(NÁPOVĚDA)
+        vrať 0
+    konec
+    __argumenty_od(2)
+    nech v = spusť_soubor(a[0], __vlastni_okno())
+    pokud __vlastni_okno() pak
+        __vstup("\nHotovo, Enter zavře okno.")
+    konec
+    vrať v
+konec
+
+__ukonci(hlavní())

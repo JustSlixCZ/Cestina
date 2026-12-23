@@ -1,0 +1,573 @@
+použij "preklad.cestina"
+
+nech JÁDRO = __vloz("jadro.cestina")
+nech ZÁKLAD = __vloz("../knihovna/zaklad.cestina")
+KNIHOVNY["zelva"] = __vloz("../knihovna/zelva.cestina")
+KNIHOVNY["okno"] = __vloz("../knihovna/okno.cestina")
+
+funkce nastav_zdroje(s)
+    JÁDRO = čti_soubor(s + "prekladac/jadro.cestina")
+    ZÁKLAD = čti_soubor(s + "knihovna/zaklad.cestina")
+    KNIHOVNY["zelva"] = čti_soubor(s + "knihovna/zelva.cestina")
+    KNIHOVNY["okno"] = čti_soubor(s + "knihovna/okno.cestina")
+konec
+
+nech symboly = {}
+nech bez_konzole = nepravda
+nech bez_řádků = nepravda
+
+funkce na_stránky(n) vrať (n + 4095) // 4096 * 4096 konec
+
+funkce dokonči_data(s_tabulkou)
+    zarovnej(D, 16)
+    symboly = {radkyn: délka(D)}
+    do64(D, délka(řádkové))
+    symboly.radky = délka(D)
+    pro každý r v řádkové
+        do32(D, r[0])
+        do32(D, r[1])
+    konec
+    pokud s_tabulkou pak
+        nech t = [$"v volej {štítky[š_volej]}"]
+        pro každý jm, f v rf
+            přidej(t, $"f {jm} {štítky[f[0][1]]} {f[1]}")
+        konec
+        pro každý jm v ["obsluha", "sb_n", "mez_zasobniku", "ma_toto", "zbytek_"]
+            přidej(t, $"b {jm} {rg[jm][0][1]}")
+        konec
+        pro každý jm, g v vestavěné
+            přidej(t, $"g {jm} {g[0][1]}")
+        konec
+        symboly.tabulka = data_text(spoj(t, "\n"))
+    konec
+konec
+
+funkce oprav_odkazy(kód_, data, nuly, iat)
+    funkce cíl(druh_, h)
+        pokud druh_ == O_KÓD pak
+            vrať kód_ + štítky[h]
+        konec
+        pokud druh_ == O_BSS pak
+            vrať nuly + (h == "konec" ? bss : h)
+        konec
+        pokud druh_ == O_DATA pak
+            vrať data + (druh(h) == "text" ? symboly[h] : h)
+        konec
+        vrať druh_ == O_IMPORT ? data + iat[h] : h
+    konec
+    pro každý o v K_opravy
+        nech m = o[0]
+        přepiš32(K, m, cíl(o[1], o[2]) - (kód_ + m + 4 + (délka(o) > 3 ? o[3] : 0)))
+    konec
+    pro každý o v D_opravy
+        přepiš64(D, o[0], cíl(o[1], o[2]))
+    konec
+konec
+
+funkce začátek_programu(hlavní, knihovna)
+    nech start = štítek()
+    zarovnej(D, 16)
+    nech popis = délka(D)
+    data64(O_KÓD, hlavní.štítek)
+    data64(O_DATA, 0)
+    nech kam = délka(D_opravy) - 1
+    pro každý i v [0, 0, 0, 0]
+        do64(D, i)
+    konec
+    D_opravy[kam][2] = data_text("")
+    tady(start)
+    e("31 ed db e3")
+    pokud cíl_windows pak
+        e("65 48 8b 04 25 78 14 00 00 6a 00")
+    jinak
+        e("49 89 e4 b8 09 00 00 00 31 ff be 00 00 00 20 ba 03 00 00 00 41 ba 22 40 00 00 49 c7 c0 ff ff ff ff 45 31 c9 0f 05")
+        e("48 8d a0 c0 ff ff 1f")
+    konec
+    e("48 89 e1 51 48 8d 90 00 00 08 00 52")
+    eo("48 8d 05", O_BSS, 0)
+    přidej(K, 0x50)
+    eo("48 8d 05", O_BSS, "konec")
+    přidej(K, 0x50)
+    pokud cíl_windows pak
+        e("6a 00 6a 00")
+    jinak
+        e("41 ff 34 24 49 8d 44 24 08 50")
+    konec
+    rtn("start", nic)
+    eo("48 8d 05", O_KÓD, 0)
+    přidej(K, 0x50)
+    nech konec_ = štítek()
+    eo("48 8d 05", O_KÓD, konec_)
+    přidej(K, 0x50)
+    eo("48 8d 05", O_DATA, "radky")
+    přidej(K, 0x50)
+    eo("ff 35", O_DATA, "radkyn")
+    rtn("tabulka_radku", nic)
+    e("31 c0 31 c9")
+    eo("e8", O_KÓD, knihovna.štítek)
+    ram(knihovna.g["_spusť_program"][0], "ff 35")
+    eo("48 8d 05", O_DATA, popis)
+    e("50 6a 00")
+    rtn("nova_funkce", nic)
+    přidej(K, 0x50)
+    tlač_text(spoj(soubory_jmen, "\n"))
+    zavolej_hodnotu(2, 0)
+    e("6a 00")
+    rtn("umri", nic)
+    tady(konec_)
+    vrať start
+konec
+
+funkce přelož_program(cesta, zdroj, windows)
+    začni_překlad()
+    cíl_windows = windows
+    za_běhu = nepravda
+    moduly = {}
+    soubory_jmen = []
+    soubory_zdrojů = []
+    vestavěné = {}
+    vestavěné_bez = {}
+    soubor_č = -1
+    tady(štítek())
+    přelož_jádro(JÁDRO)
+    nech kn = Modul("knihovna", "", pravda)
+    přelož_modul(kn, ZÁKLAD)
+    zapiš_vestavěné(kn)
+    nech m = Modul("", cesta)
+    přelož_modul(m, zdroj)
+    soubor_č = -1
+    pokud bez_řádků pak
+        řádkové = []
+    konec
+    vrať začátek_programu(m, kn)
+konec
+
+funkce obraz_linux(start)
+    nech ZÁKLADNA = 0x400000
+    dokonči_data(pravda)
+    zarovnej(D, 4096)
+    nech kód_v = ZÁKLADNA + 4096
+    nech data_v = kód_v + na_stránky(délka(K))
+    oprav_odkazy(kód_v, data_v, data_v + délka(D), [])
+    nech h = [127, 69, 76, 70, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 62, 0, 1, 0, 0, 0]
+    do64(h, kód_v + štítky[start])
+    do64(h, 64)
+    do64(h, 0)
+    do32(h, 0)
+    přidej_všechny(h, [64, 0, 56, 0, 2, 0, 64, 0, 0, 0, 0, 0])
+    funkce část(práva, posun, adresa, v_souboru, v_paměti)
+        do32(h, 1)
+        do32(h, práva)
+        do64(h, posun)
+        do64(h, adresa)
+        do64(h, adresa)
+        do64(h, v_souboru)
+        do64(h, v_paměti)
+        do64(h, 4096)
+    konec
+    část(5, 4096, kód_v, délka(K), délka(K))
+    část(6, 4096 + na_stránky(délka(K)), data_v, délka(D), délka(D) + bss)
+    zarovnej(h, 4096)
+    přidej_všechny(h, K)
+    zarovnej(h, 4096)
+    přidej_všechny(h, D)
+    vrať h
+konec
+
+funkce text16(s, t)
+    pro každý z v t
+        přidej(s, kód(z) % 256)
+        přidej(s, kód(z) // 256)
+    konec
+    přidej(s, 0)
+    přidej(s, 0)
+konec
+
+funkce do16(s, n)
+    přidej(s, n % 256)
+    přidej(s, n // 256)
+konec
+
+funkce ikona(n)
+    nech v = []
+    do32(v, 40)
+    do32(v, n)
+    do32(v, n * 2)
+    do16(v, 1)
+    do16(v, 32)
+    pro každý i v [0, 0, 0, 0, 0, 0]
+        do32(v, i)
+    konec
+    nech tah = n < 40 ? 22 : 19
+    funkce v_bublině(x, y)
+        pokud x >= 12 zároveň x <= 188 zároveň y >= 22 zároveň y <= 150 pak
+            nech dx = x < 46 ? 46 - x : (x > 154 ? x - 154 : 0)
+            nech dy = y < 56 ? 56 - y : (y > 116 ? y - 116 : 0)
+            vrať dx * dx + dy * dy <= 1156
+        konec
+        vrať y > 150 zároveň x >= 52 zároveň y <= 150 + (98 - x) * 36 / 46
+    konec
+    funkce ve_znaku(x, y)
+        pokud x >= 112 zároveň x <= 158 pak
+            vrať y >= 112 - tah / 2 zároveň y <= 112 + tah / 2
+        konec
+        nech dx = absolutní(x - 73)
+        nech od_osy = absolutní(y - 96 + dx * 28 / 29)
+        vrať od_osy <= tah * 0.695 zároveň dx * 0.7194 + (96 - y) * 0.6946 <= 40.3
+    konec
+    pro ř od n - 1 do 0 krok -1
+        pro s od 0 do n - 1
+            nech uvnitř = 0
+            nech bílých = 0
+            pro i od 0 do 8
+                nech x = 6 + (s * 3 + i % 3 + 0.5) * 188 / (n * 3)
+                nech y = 10 + (ř * 3 + i // 3 + 0.5) * 188 / (n * 3)
+                pokud v_bublině(x, y) pak
+                    uvnitř += 1
+                    pokud ve_znaku(x, y) pak
+                        bílých += 1
+                    konec
+                konec
+            konec
+            pokud uvnitř == 0 pak
+                do32(v, 0)
+            jinak
+                pro každý b v [26, 20, 215]
+                    přidej(v, b + (255 - b) * bílých // uvnitř)
+                konec
+                přidej(v, uvnitř * 255 // 9)
+            konec
+        konec
+    konec
+    pro i od 1 do (n + 31) // 32 * n
+        do32(v, 0)
+    konec
+    vrať v
+konec
+
+funkce verze_zdroj(jm)
+    funkce položka(klíč, hodnota, délka_h, typ, děti)
+        nech s = [0, 0]
+        do16(s, délka_h)
+        do16(s, typ)
+        text16(s, klíč)
+        zarovnej(s, 4)
+        přidej_všechny(s, hodnota)
+        pro každý d v děti
+            zarovnej(s, 4)
+            přidej_všechny(s, d)
+        konec
+        s[0] = délka(s) % 256
+        s[1] = délka(s) // 256
+        vrať s
+    konec
+    funkce řetězec(k, t)
+        nech h = []
+        text16(h, t)
+        vrať položka(k, h, délka(t) + 1, 1, [])
+    konec
+    nech pevné = []
+    pro každý n v [0xfeef04bd, 0x10000, 0x20003, 0, 0x20003, 0, 0x3f, 0, 0x40004, 1, 0, 0, 0]
+        do32(pevné, n)
+    konec
+    nech řetězce = položka("040504b0", [], 0, 1, [
+        řetězec("FileDescription", jm), řetězec("ProductName", jm), řetězec("FileVersion", "2.3"),
+        řetězec("ProductVersion", "2.3"), řetězec("Comments", "Přeloženo z jazyka Čeština")])
+    nech jazyk = []
+    do16(jazyk, 0x405)
+    do16(jazyk, 1200)
+    vrať položka("VS_VERSION_INFO", pevné, 52, 0, [
+        položka("StringFileInfo", [], 0, 1, [řetězce]),
+        položka("VarFileInfo", [], 0, 1, [položka("Translation", jazyk, 4, 0, [])])])
+konec
+
+funkce zdroje_windows(rva, jm)
+    nech ikony = []
+    nech skupina = [0, 0, 1, 0, 4, 0]
+    pro každý i, n v [16, 32, 48, 64]
+        nech ik = ikona(n)
+        přidej(ikony, [i + 1, ik])
+        přidej_všechny(skupina, [n, n, 0, 0, 1, 0, 32, 0])
+        do32(skupina, délka(ik))
+        do16(skupina, i + 1)
+    konec
+    nech typy = [[3, ikony], [14, [[1, skupina]]], [16, [[1, verze_zdroj(jm)]]]]
+    nech s = []
+    funkce složka_(n)
+        přidej_všechny(s, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        do16(s, n)
+    konec
+    nech všeho = součet(mapuj(typy, t => délka(t[1])))
+    nech druhá = 16 + délka(typy) * 8
+    nech třetí = druhá + délka(typy) * 16 + všeho * 8
+    nech popisy = třetí + všeho * 24
+    složka_(délka(typy))
+    nech kde = druhá
+    pro každý t v typy
+        do32(s, t[0])
+        do32(s, 0x80000000 + kde)
+        kde += 16 + délka(t[1]) * 8
+    konec
+    nech j = 0
+    pro každý t v typy
+        složka_(délka(t[1]))
+        pro každý c v t[1]
+            do32(s, c[0])
+            do32(s, 0x80000000 + třetí + j * 24)
+            j += 1
+        konec
+    konec
+    pro i od 0 do všeho - 1
+        složka_(1)
+        do32(s, 0x405)
+        do32(s, popisy + i * 16)
+    konec
+    kde = (popisy + všeho * 16 + 7) // 8 * 8
+    pro každý t v typy
+        pro každý c v t[1]
+            do32(s, rva + kde)
+            do32(s, délka(c[1]))
+            do32(s, 0)
+            do32(s, 0)
+            kde += (délka(c[1]) + 7) // 8 * 8
+        konec
+    konec
+    zarovnej(s, 8)
+    pro každý t v typy
+        pro každý c v t[1]
+            přidej_všechny(s, c[1])
+            zarovnej(s, 8)
+        konec
+    konec
+    vrať s
+konec
+
+funkce obraz_windows(start, jm)
+    nech ZÁKLADNA = 0x400000
+    dokonči_data(pravda)
+    nech kód_rva = 4096
+    nech data_rva = kód_rva + na_stránky(délka(K))
+    nech podle = {}
+    pro každý i, f v importů
+        podle[f[0]] = získej(podle, f[0], []) + [i]
+    konec
+    zarovnej(D, 16)
+    nech iat = nový_seznam(délka(importů), 0)
+    nech iat_od = délka(D)
+    pro každý dll, f v podle
+        pro každý i v f
+            iat[i] = délka(D)
+            do64(D, 0)
+        konec
+        do64(D, 0)
+    konec
+    nech iat_délka = délka(D) - iat_od
+    nech popisy = []
+    pro každý dll, f v podle
+        nech jména_ = []
+        pro každý i v f
+            pokud délka(D) % 2 == 1 pak
+                přidej(D, 0)
+            konec
+            přidej(jména_, délka(D))
+            do16(D, 0)
+            přidej_všechny(D, bajty(importů[i][1]))
+            přidej(D, 0)
+        konec
+        nech dll_jm = délka(D)
+        přidej_všechny(D, bajty(dll + ".dll"))
+        přidej(D, 0)
+        zarovnej(D, 8)
+        přidej(popisy, [délka(D), dll_jm, iat[f[0]]])
+        pro každý j, i v f
+            do64(D, data_rva + jména_[j])
+            přepiš64(D, iat[i], data_rva + jména_[j])
+        konec
+        do64(D, 0)
+    konec
+    nech import_od = délka(D)
+    pro každý p v popisy
+        do32(D, data_rva + p[0])
+        do32(D, 0)
+        do32(D, 0)
+        do32(D, data_rva + p[1])
+        do32(D, data_rva + p[2])
+    konec
+    pro každý i v [0, 0, 0, 0, 0]
+        do32(D, i)
+    konec
+    zarovnej(D, 512)
+    nech data_v = ZÁKLADNA + data_rva
+    oprav_odkazy(ZÁKLADNA + kód_rva, data_v, data_v + délka(D), iat)
+    nech data_paměť = délka(D) + bss
+    nech zdroje_rva = data_rva + na_stránky(data_paměť)
+    nech zdroje_ = zdroje_windows(zdroje_rva, jm)
+    nech zdroje_délka = délka(zdroje_)
+    zarovnej(zdroje_, 512)
+    zarovnej(K, 512)
+
+    nech h = [77, 90]
+    opakuj 58 krát
+        přidej(h, 0)
+    konec
+    do32(h, 64)
+    přidej_všechny(h, [80, 69, 0, 0, 0x64, 0x86, 3, 0])
+    do32(h, 0)
+    do32(h, 0)
+    do32(h, 0)
+    do16(h, 240)
+    do16(h, 0x23)
+    do16(h, 0x20b)
+    do16(h, 14)
+    do32(h, délka(K))
+    do32(h, délka(D) + délka(zdroje_))
+    do32(h, bss)
+    do32(h, kód_rva + štítky[start])
+    do32(h, kód_rva)
+    do64(h, ZÁKLADNA)
+    do32(h, 4096)
+    do32(h, 512)
+    pro každý v v [6, 0, 0, 0, 6, 0]
+        do16(h, v)
+    konec
+    do32(h, 0)
+    do32(h, zdroje_rva + na_stránky(délka(zdroje_)))
+    do32(h, 1024)
+    do32(h, 0)
+    do16(h, bez_konzole ? 2 : 3)
+    do16(h, 0x8100)
+    do64(h, 0x20000000)
+    do64(h, 0x10000)
+    do64(h, 0x100000)
+    do64(h, 0x1000)
+    do32(h, 0)
+    do32(h, 16)
+    pro i od 0 do 15
+        nech c = [0, 0]
+        pokud i == 1 pak
+            c = [data_rva + import_od, 20 * (délka(popisy) + 1)]
+        jinak pokud i == 2 pak
+            c = [zdroje_rva, zdroje_délka]
+        jinak pokud i == 12 pak
+            c = [data_rva + iat_od, iat_délka]
+        konec
+        do32(h, c[0])
+        do32(h, c[1])
+    konec
+    funkce oddíl(jm_, vel, rva, v_souboru, posun, práva)
+        nech b = bajty(jm_)
+        dokud délka(b) < 8
+            přidej(b, 0)
+        konec
+        přidej_všechny(h, b)
+        do32(h, vel)
+        do32(h, rva)
+        do32(h, v_souboru)
+        do32(h, posun)
+        do64(h, 0)
+        do32(h, 0)
+        do32(h, práva)
+    konec
+    oddíl(".text", délka(K), kód_rva, délka(K), 1024, 0x60000020)
+    oddíl(".data", data_paměť, data_rva, délka(D), 1024 + délka(K), 0xc0000040)
+    oddíl(".rsrc", zdroje_délka, zdroje_rva, délka(zdroje_), 1024 + délka(K) + délka(D), 0x40000040)
+    zarovnej(h, 1024)
+    přidej_všechny(h, K)
+    přidej_všechny(h, D)
+    přidej_všechny(h, zdroje_)
+    vrať h
+konec
+
+nech jit_připraveno = nepravda
+nech jit_vestavěné = {}
+nech jit_vestavěné_bez = {}
+nech jit_rf = {}
+nech jit_rg = {}
+nech jit_volej = nic
+
+funkce připrav_za_běhu()
+    pokud jit_připraveno pak
+        vrať
+    konec
+    jit_připraveno = pravda
+    nech kód_ = __adresa_kodu()
+    nech nuly = __adresa_bss()
+    pro každý ř v rozděl(__tabulka(), "\n")
+        nech p = rozděl(ř, " ")
+        nech n = číslo(p[2])
+        pokud p[0] == "f" pak
+            jit_rf[p[1]] = [[O_ADRESA, kód_ + n], číslo(p[3])]
+        jinak pokud p[0] == "b" pak
+            jit_rg[p[1]] = [[O_ADRESA, nuly + n], nepravda]
+        jinak pokud p[0] == "v" pak
+            jit_volej = [O_ADRESA, kód_ + n]
+        jinak
+            nech g = [[O_ADRESA, nuly + n], nepravda]
+            jit_vestavěné[p[1]] = g
+            nech bez = norma(p[1])
+            pokud p[1] == malá(p[1]) zároveň bez != p[1] pak
+                jit_vestavěné_bez[bez] = g
+            konec
+        konec
+    konec
+konec
+
+funkce přelož_do_paměti(m, zdroj, ukázat)
+    připrav_za_běhu()
+    začni_překlad()
+    za_běhu = pravda
+    rf = jit_rf
+    rg = jit_rg
+    rk = {}
+    rl = {}
+    odkaz_volej = jit_volej
+    vestavěné = jit_vestavěné
+    vestavěné_bez = jit_vestavěné_bez
+    čekající = []
+    tady(štítek())
+    zkus
+        přelož_modul(m, zdroj, ukázat)
+    chyť ch
+        soubor_č = -1
+        pro každý jm v klíče(m.g)
+            pokud m.g[jm][0][0] == O_BSS pak
+                smaž(m.g, jm)
+            konec
+        konec
+        pokud m.hotovo != nic pak
+            m.hotovo = m.hotovo[0] == O_BSS ? nic : m.hotovo
+        konec
+        pro každý k v klíče(moduly)
+            pokud moduly[k].adresa == nic pak
+                smaž(moduly, k)
+            konec
+        konec
+        vyhoď ch
+    konec
+    soubor_č = -1
+    dokonči_data(nepravda)
+    zarovnej(D, 16)
+    nech velikost_kódu = na_stránky(délka(K))
+    nech celkem = velikost_kódu + délka(D) + bss + 16
+    nech pam = __jit_pamet(celkem)
+    nech data = pam + velikost_kódu
+    nech nuly = data + délka(D)
+    oprav_odkazy(pam, data, nuly, [])
+    __jit_zapis(pam, K)
+    __jit_zapis(data, D)
+    __jit_hotovo(pam, velikost_kódu)
+    __jit_koreny(nuly, nuly + bss)
+    __jit_radky(pam, pam + délka(K), data + symboly.radky, délka(řádkové))
+    pro každý mm v čekající
+        mm.adresa = pam + štítky[mm.štítek]
+        pokud mm.hotovo[0] == O_BSS pak
+            mm.hotovo = [O_ADRESA, nuly + mm.hotovo[1]]
+        konec
+        pro každý jm, g v mm.g
+            pokud g[0][0] == O_BSS pak
+                g[0] = [O_ADRESA, nuly + g[0][1]]
+            konec
+        konec
+    konec
+    vrať m.adresa
+konec

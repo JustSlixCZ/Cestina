@@ -1,0 +1,1076 @@
+třída Chyba
+    funkce vytvoř(zpráva = "něco se nepovedlo")
+        toto.zpráva = zpráva
+    konec
+    funkce na_text()
+        vrať text(toto.zpráva)
+    konec
+konec
+__nastav_chybu(Chyba)
+
+funkce ověř(podmínka, zpráva = "ověření neprošlo")
+    pokud není podmínka pak
+        vyhoď zpráva
+    konec
+konec
+
+funkce popiš_chybu(e, jména = [], zdroje = [])
+    nech z = __text(e)
+    pokud __jmeno(__trida(e)) != "Chyba" pak
+        z = __jmeno(__trida(e)) + ": " + z
+    konec
+    nech stopa = __stopa(e)
+    pokud __ma_vlastnost(e, "soubor") pak
+        stopa = [[e.řádek, e.soubor]]
+    konec
+    pokud stopa == nic nebo stopa == [] pak
+        vrať (__ma_vlastnost(e, "řádek") ? "Chyba na řádku " + e.řádek : "Chyba") + ": " + z
+    konec
+    nech kde = s => "na řádku " + s[0] + (získej_prvek(jména, s[1]) == "" ? "" : " v " + jména[s[1]])
+    z = "Chyba " + kde(stopa[0]) + ": " + z
+    nech zdroj = získej_prvek(zdroje, stopa[0][1])
+    pokud zdroj != "" pak
+        nech ř = získej_prvek(řádky(zdroj), stopa[0][0] - 1)
+        pokud ř != "" pak
+            z += "\n    " + ořež(ř)
+        konec
+    konec
+    pro každý i, s v stopa[1:]
+        pokud i == 5 pak
+            vrať z + "\n  ..."
+        konec
+        z += "\n  voláno " + kde(s)
+    konec
+    vrať z
+konec
+
+funkce získej_prvek(s, i, jinak_ = "")
+    vrať i >= 0 zároveň i < __delka(s) ? s[i] : jinak_
+konec
+
+funkce _spusť_program(program, jména)
+    zkus
+        program()
+    chyť e
+        __do_chyb(popiš_chybu(e, rozděl(jména, "\n")) + "\n")
+        pokud __vlastni_okno() pak
+            __vstup("\nEnter zavře okno.")
+        konec
+        __ukonci(1)
+    konec
+    pokud __vlastni_okno() pak
+        __vstup("\nHotovo, Enter zavře okno.")
+    konec
+konec
+
+funkce délka(x) vrať __delka(x) konec
+funkce text(x) vrať __text(x) konec
+funkce zápis(x) vrať __zapis(x) konec
+funkce druh(x) vrať __druh(x) konec
+funkce piš(x) __pis(x) konec
+funkce volej(f, argumenty) vrať __volej(f, argumenty) konec
+funkce jméno(x) vrať __jmeno(x) konec
+funkce třída_objektu(x) vrať __trida(x) konec
+funkce vlastnosti(x) vrať __vlastnosti(x) konec
+funkce má_vlastnost(x, co) vrať __ma_vlastnost(x, co) konec
+funkce vlastnost(x, co) vrať __vem_vlastnost(x, co) konec
+
+funkce číslo(x)
+    nech c = __cislo(x)
+    pokud c == nic pak
+        vyhoď "'" + x + "' není číslo"
+    konec
+    vrať c
+konec
+
+funkce je_číslo(x)
+    pokud druh(x) == "číslo" pak
+        vrať pravda
+    konec
+    vrať druh(x) == "text" zároveň __cislo(x) != nic
+konec
+
+funkce vstup(výzva = "")
+    nech t = __vstup(výzva)
+    pokud t == nic pak
+        vyhoď "vstup skončil"
+    konec
+    vrať t
+konec
+
+nech PI = 3.141592653589793
+nech EULER = 2.718281828459045
+
+funkce náhodně(od_, do_) vrať __nahodne(od_, do_) konec
+funkce náhodné_desetinné() vrať __nahodne(0, 999999999999) / 1000000000000 konec
+funkce odmocnina(x) vrať __odmocnina(x) konec
+funkce zaokrouhli(x, míst = 0) vrať __zaokrouhli(x, míst) konec
+funkce dolů(x) vrať __dolu(x) konec
+funkce nahoru(x) vrať __nahoru(x) konec
+funkce celé(x) vrať __cele(x) konec
+funkce sin(x) vrať __sin(x) konec
+funkce cos(x) vrať __cos(x) konec
+funkce tan(x) vrať __tan(x) konec
+funkce arctan(x) vrať __atan2(x, 1) konec
+funkce arctan2(y, x) vrať __atan2(y, x) konec
+funkce ln(x) vrať __ln(x) konec
+funkce exp(x) vrať __exp(x) konec
+funkce log10(x) vrať __ln(x) / 2.302585092994046 konec
+funkce log2(x) vrať __ln(x) / 0.6931471805599453 konec
+funkce stupně(x) vrať x * 180 / PI konec
+funkce radiány(x) vrať x * PI / 180 konec
+
+funkce arcsin(x)
+    ověř(x >= -1 zároveň x <= 1, "arcsin jde spočítat jen z čísel od -1 do 1")
+    vrať __atan2(x, __odmocnina(1 - x * x))
+konec
+
+funkce arccos(x)
+    ověř(x >= -1 zároveň x <= 1, "arccos jde spočítat jen z čísel od -1 do 1")
+    vrať __atan2(__odmocnina(1 - x * x), x)
+konec
+
+funkce absolutní(x) vrať x < 0 ? -x : x konec
+funkce znaménko(x) vrať x < 0 ? -1 : (x > 0 ? 1 : 0) konec
+funkce omez(x, nejméně, nejvíce) vrať x < nejméně ? nejméně : (x > nejvíce ? nejvíce : x) konec
+
+funkce nsd(a, b)
+    dokud b != 0
+        a, b = b, a % b
+    konec
+    vrať absolutní(a)
+konec
+
+funkce nsn(a, b)
+    vrať a == 0 nebo b == 0 ? 0 : absolutní(a * b) // nsd(a, b)
+konec
+
+funkce je_prvočíslo(n)
+    pokud n < 4 pak
+        vrať n > 1
+    konec
+    pokud n % 2 == 0 nebo n % 3 == 0 pak
+        vrať nepravda
+    konec
+    nech d = 5
+    dokud d * d <= n
+        pokud n % d == 0 nebo n % (d + 2) == 0 pak
+            vrať nepravda
+        konec
+        d += 6
+    konec
+    vrať pravda
+konec
+
+funkce faktoriál(n)
+    ověř(n >= 0 zároveň n % 1 == 0, "faktoriál chce celé číslo od nuly výš")
+    nech v = 1
+    pro i od 2 do n
+        v *= i
+    konec
+    vrať v
+konec
+
+funkce bit_a(a, b) vrať __bit_a(a, b) konec
+funkce bit_nebo(a, b) vrať __bit_nebo(a, b) konec
+funkce bit_xor(a, b) vrať __bit_xor(a, b) konec
+funkce posun_vlevo(a, n) vrať __posun_vlevo(a, n) konec
+funkce posun_vpravo(a, n) vrať __posun_vpravo(a, n) konec
+
+nech _CIFRY = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+funkce do_soustavy(n, základ)
+    ověř(základ >= 2 zároveň základ <= 36, "základ soustavy musí být od 2 do 36")
+    ověř(n % 1 == 0, "do jiné soustavy jde převést jen celé číslo")
+    pokud n < 0 pak
+        vrať "-" + do_soustavy(-n, základ)
+    konec
+    nech t = ""
+    dokud n >= základ
+        t = _CIFRY[n % základ] + t
+        n = n // základ
+    konec
+    vrať _CIFRY[n] + t
+konec
+
+funkce ze_soustavy(t, základ)
+    ověř(základ >= 2 zároveň základ <= 36, "základ soustavy musí být od 2 do 36")
+    nech n = 0
+    ověř(__delka(t) > 0, "prázdný text není číslo")
+    pro každý z v malá(t)
+        nech c = __hledej(_CIFRY, z, 0)
+        ověř(c >= 0 zároveň c < základ, "'" + t + "' není číslo v soustavě o základu " + základ)
+        n = n * základ + c
+    konec
+    vrať n
+konec
+
+funkce kód(z) vrať __kod(z) konec
+funkce znak(n) vrať __znak(n) konec
+funkce znaky(t) vrať __znaky(t) konec
+funkce bajty(t) vrať __bajty(t) konec
+funkce z_bajtů(s) vrať __z_bajtu(s) konec
+funkce spoj(s, oddělovač = "") vrať __spoj(s, oddělovač) konec
+
+funkce _velké(k)
+    pokud k < 97 pak
+        vrať k
+    konec
+    pokud k < 123 pak
+        vrať k - 32
+    konec
+    pokud k < 224 pak
+        vrať k
+    konec
+    pokud k < 255 pak
+        vrať k == 247 ? k : k - 32
+    konec
+    pokud k > 255 zároveň k < 384 pak
+        pokud k < 312 nebo (k > 329 zároveň k < 376) pak
+            vrať k - k % 2
+        konec
+        vrať k == 312 nebo k == 329 nebo k == 376 nebo k == 383 ? k : k - 1 + k % 2
+    konec
+    pokud (k > 944 zároveň k < 970 zároveň k != 962) nebo (k > 1071 zároveň k < 1104) pak
+        vrať k - 32
+    konec
+    vrať k
+konec
+
+funkce _malé(k)
+    pokud k < 65 pak
+        vrať k
+    konec
+    pokud k < 91 pak
+        vrať k + 32
+    konec
+    pokud k < 192 pak
+        vrať k
+    konec
+    pokud k < 223 pak
+        vrať k == 215 ? k : k + 32
+    konec
+    pokud k > 255 zároveň k < 384 pak
+        pokud k < 312 nebo (k > 329 zároveň k < 376) pak
+            vrať k - k % 2 + 1
+        konec
+        vrať k == 312 nebo k == 329 nebo k == 376 nebo k == 383 ? k : k + k % 2
+    konec
+    pokud (k > 912 zároveň k < 938) nebo (k > 1039 zároveň k < 1072) pak
+        vrať k + 32
+    konec
+    vrať k
+konec
+
+funkce velká(t)
+    nech v = []
+    pro každý z v t
+        přidej(v, __znak(_velké(__kod(z))))
+    konec
+    vrať __spoj(v, "")
+konec
+
+funkce malá(t)
+    nech v = []
+    pro každý z v t
+        přidej(v, __znak(_malé(__kod(z))))
+    konec
+    vrať __spoj(v, "")
+konec
+
+funkce velké_první(t)
+    vrať t == "" ? "" : velká(t[0]) + t[1:]
+konec
+
+nech _S_HÁČKY = "áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ"
+nech _BEZ_HÁČKŮ = "acdeeinorstuuyzACDEEINORSTUUYZ"
+
+funkce bez_háčků(t)
+    nech v = []
+    pro každý z v t
+        nech i = __kod(z) < 128 ? -1 : __hledej(_S_HÁČKY, z, 0)
+        přidej(v, i < 0 ? z : _BEZ_HÁČKŮ[i])
+    konec
+    vrať __spoj(v, "")
+konec
+
+funkce _mezera(z) vrať z == " " nebo z == "\n" nebo z == "\t" nebo __kod(z) == 13 konec
+
+funkce ořež(t)
+    nech z = __znaky(t)
+    nech a = 0
+    nech b = __delka(z)
+    dokud a < b zároveň _mezera(z[a])
+        a += 1
+    konec
+    dokud b > a zároveň _mezera(z[b - 1])
+        b -= 1
+    konec
+    vrať __spoj(z[a:b], "")
+konec
+
+funkce rozděl(t, oddělovač = nic)
+    nech v = []
+    pokud oddělovač == nic pak
+        nech slovo = []
+        pro každý z v t
+            pokud _mezera(z) pak
+                pokud __delka(slovo) > 0 pak
+                    přidej(v, __spoj(slovo, ""))
+                    slovo = []
+                konec
+            jinak
+                přidej(slovo, z)
+            konec
+        konec
+        pokud __delka(slovo) > 0 pak
+            přidej(v, __spoj(slovo, ""))
+        konec
+        vrať v
+    konec
+    pokud oddělovač == "" pak
+        vrať __znaky(t)
+    konec
+    nech z = __znaky(t)
+    nech o = __znaky(oddělovač)
+    nech začátek = 0
+    nech i = 0
+    nech n = __delka(z)
+    nech m = __delka(o)
+    dokud i + m <= n
+        nech k = 0
+        dokud k < m zároveň z[i + k] == o[k]
+            k += 1
+        konec
+        pokud k == m pak
+            přidej(v, __spoj(z[začátek:i], ""))
+            i += m
+            začátek = i
+        jinak
+            i += 1
+        konec
+    konec
+    přidej(v, __spoj(z[začátek:], ""))
+    vrať v
+konec
+
+funkce řádky(t)
+    nech v = rozděl(t, "\n")
+    pro i od 0 do __delka(v) - 1
+        pokud __delka(v[i]) > 0 zároveň __kod(v[i][-1]) == 13 pak
+            v[i] = v[i][:-1]
+        konec
+    konec
+    pokud v[-1] == "" pak
+        odeber(v)
+    konec
+    vrať v
+konec
+
+funkce nahraď(t, co, čím)
+    ověř(co != "", "nahradit prázdný text nejde")
+    vrať __spoj(rozděl(t, co), čím)
+konec
+
+funkce hledej(kde, co, začátek = 0)
+    pokud druh(kde) == "text" pak
+        vrať __hledej(kde, co, začátek)
+    konec
+    pro i od začátek do __delka(kde) - 1
+        pokud kde[i] == co pak
+            vrať i
+        konec
+    konec
+    vrať -1
+konec
+
+funkce obsahuje(kde, co) vrať co v kde konec
+funkce začíná(t, čím) vrať t[:__delka(čím)] == čím konec
+funkce končí(t, čím)
+    nech n = __delka(t) - __delka(čím)
+    vrať n >= 0 zároveň t[n:] == čím
+konec
+
+funkce zopakuj(co, kolikrát)
+    nech v = druh(co) == "seznam" ? [] : ""
+    dokud kolikrát > 0
+        pokud kolikrát % 2 == 1 pak
+            v = v + co
+        konec
+        co = co + co
+        kolikrát = kolikrát // 2
+    konec
+    vrať v
+konec
+
+funkce doplň_zleva(t, šířka, čím = " ")
+    t = text(t)
+    vrať zopakuj(čím, šířka - __delka(t)) + t
+konec
+
+funkce doplň_zprava(t, šířka, čím = " ")
+    t = text(t)
+    vrať t + zopakuj(čím, šířka - __delka(t))
+konec
+
+funkce na_střed(t, šířka, čím = " ")
+    t = text(t)
+    nech n = šířka - __delka(t)
+    vrať zopakuj(čím, n // 2) + t + zopakuj(čím, n - n // 2)
+konec
+
+funkce je_písmeno(z)
+    vrať __delka(z) == 1 zároveň (_velké(__kod(z)) != __kod(z) nebo _malé(__kod(z)) != __kod(z))
+konec
+
+funkce je_číslice(z)
+    vrať __delka(z) == 1 zároveň z >= "0" zároveň z <= "9"
+konec
+
+funkce přidej(s, x) __pridej(s, x) konec
+funkce vlož_na(s, kam, x) __vloz_na(s, kam, x) konec
+funkce odeber(s, i = nic) vrať __odeber(s, i) konec
+funkce první(s) vrať s[0] konec
+funkce poslední(s) vrať s[-1] konec
+
+funkce přidej_všechny(s, další)
+    pro každý x v další
+        __pridej(s, x)
+    konec
+konec
+
+funkce rozsah(od_, do_, krok_ = 1)
+    nech v = []
+    pro i od od_ do do_ krok krok_
+        __pridej(v, i)
+    konec
+    vrať v
+konec
+
+funkce nový_seznam(kolik, hodnota = nic)
+    nech v = []
+    opakuj kolik krát
+        __pridej(v, hodnota)
+    konec
+    vrať v
+konec
+
+funkce mapuj(s, f)
+    nech v = []
+    pro každý x v s
+        __pridej(v, f(x))
+    konec
+    vrať v
+konec
+
+funkce filtruj(s, f)
+    nech v = []
+    pro každý x v s
+        pokud f(x) pak
+            __pridej(v, x)
+        konec
+    konec
+    vrať v
+konec
+
+funkce slož(s, f, začátek)
+    pro každý x v s
+        začátek = f(začátek, x)
+    konec
+    vrať začátek
+konec
+
+funkce všechny(s, f)
+    pro každý x v s
+        pokud není f(x) pak
+            vrať nepravda
+        konec
+    konec
+    vrať pravda
+konec
+
+funkce některý(s, f)
+    pro každý x v s
+        pokud f(x) pak
+            vrať pravda
+        konec
+    konec
+    vrať nepravda
+konec
+
+funkce najdi_první(s, f, jinak_ = nic)
+    pro každý x v s
+        pokud f(x) pak
+            vrať x
+        konec
+    konec
+    vrať jinak_
+konec
+
+funkce počet(s, co)
+    nech n = 0
+    pokud druh(s) == "text" pak
+        vrať __delka(rozděl(s, co)) - 1
+    konec
+    pro každý x v s
+        pokud x == co pak
+            n += 1
+        konec
+    konec
+    vrať n
+konec
+
+funkce součet(s)
+    nech n = 0
+    pro každý x v s
+        n += x
+    konec
+    vrať n
+konec
+
+funkce průměr(s)
+    ověř(__delka(s) > 0, "z prázdného seznamu nejde spočítat průměr")
+    vrať součet(s) / __delka(s)
+konec
+
+funkce nejmenší(...s)
+    pokud __delka(s) == 1 zároveň druh(s[0]) == "seznam" pak
+        s = s[0]
+    konec
+    ověř(__delka(s) > 0, "v prázdném seznamu není nejmenší prvek")
+    nech m = s[0]
+    pro každý x v s
+        pokud x < m pak
+            m = x
+        konec
+    konec
+    vrať m
+konec
+
+funkce největší(...s)
+    pokud __delka(s) == 1 zároveň druh(s[0]) == "seznam" pak
+        s = s[0]
+    konec
+    ověř(__delka(s) > 0, "v prázdném seznamu není největší prvek")
+    nech m = s[0]
+    pro každý x v s
+        pokud x > m pak
+            m = x
+        konec
+    konec
+    vrať m
+konec
+
+funkce obrať(x)
+    nech v = []
+    nech zdroj = druh(x) == "text" ? __znaky(x) : x
+    pro i od __delka(zdroj) - 1 do 0 krok -1
+        __pridej(v, zdroj[i])
+    konec
+    vrať druh(x) == "text" ? __spoj(v, "") : v
+konec
+
+funkce unikátní(s)
+    nech viděno = {}
+    nech v = []
+    pro každý x v s
+        nech k = druh(x) == "seznam" nebo druh(x) == "slovník" ? __zapis(x) : x
+        pokud není k v viděno pak
+            viděno[k] = pravda
+            __pridej(v, x)
+        konec
+    konec
+    vrať v
+konec
+
+funkce spáruj(a, b)
+    nech v = []
+    pro i od 0 do nejmenší(__delka(a), __delka(b)) - 1
+        __pridej(v, [a[i], b[i]])
+    konec
+    vrať v
+konec
+
+funkce zamíchej(s)
+    s = s[:]
+    pro i od __delka(s) - 1 do 1 krok -1
+        nech j = __nahodne(0, i)
+        s[i], s[j] = s[j], s[i]
+    konec
+    vrať s
+konec
+
+funkce náhodný_prvek(s)
+    ověř(__delka(s) > 0, "z prázdného seznamu není co vybrat")
+    vrať s[__nahodne(0, __delka(s) - 1)]
+konec
+
+funkce seřaď(s, klíč = nic, sestupně = nepravda)
+    nech n = __delka(s)
+    nech a = []
+    pro každý x v s
+        __pridej(a, [klíč == nic ? x : klíč(x), x])
+    konec
+    nech krok_ = 1
+    dokud krok_ < n
+        nech b = []
+        nech i = 0
+        dokud i < n
+            nech p = i
+            nech pk = i + krok_ < n ? i + krok_ : n
+            nech q = pk
+            nech qk = i + 2 * krok_ < n ? i + 2 * krok_ : n
+            dokud p < pk zároveň q < qk
+                nech druhý = sestupně ? a[p][0] < a[q][0] : a[q][0] < a[p][0]
+                pokud druhý pak
+                    __pridej(b, a[q])
+                    q += 1
+                jinak
+                    __pridej(b, a[p])
+                    p += 1
+                konec
+            konec
+            dokud p < pk
+                __pridej(b, a[p])
+                p += 1
+            konec
+            dokud q < qk
+                __pridej(b, a[q])
+                q += 1
+            konec
+            i += 2 * krok_
+        konec
+        a = b
+        krok_ *= 2
+    konec
+    vrať mapuj(a, x => x[1])
+konec
+
+nech _ABECEDA = {}
+
+funkce _česky(t)
+    pokud __delka(_ABECEDA) == 0 pak
+        nech skupiny = ["aá", "b", "c", "č", "dď", "eéě", "f", "g", "h", "CH", "ií", "j", "k", "l", "m", "nň", "oó", "p", "q", "r", "ř", "s", "š", "tť", "uúů", "v", "w", "x", "yý", "z", "ž"]
+        pro každý i, sk v skupiny
+            pro každý z v sk
+                _ABECEDA[z] = __znak(1000 + i)
+            konec
+        konec
+        _ABECEDA["CH"] = __znak(1009)
+    konec
+    nech z = __znaky(malá(t))
+    nech v = []
+    nech i = 0
+    dokud i < __delka(z)
+        pokud z[i] == "c" zároveň i + 1 < __delka(z) zároveň z[i + 1] == "h" pak
+            __pridej(v, _ABECEDA["CH"])
+            i += 1
+        jinak
+            __pridej(v, získej(_ABECEDA, z[i], z[i]))
+        konec
+        i += 1
+    konec
+    vrať __spoj(v, "") + "\t" + t
+konec
+
+funkce seřaď_česky(s, klíč = nic)
+    vrať seřaď(s, x => _česky(klíč == nic ? x : klíč(x)))
+konec
+
+funkce klíče(d) vrať __klice(d) konec
+funkce hodnoty(d) vrať mapuj(__klice(d), k => d[k]) konec
+funkce dvojice(d) vrať mapuj(__klice(d), k => [k, d[k]]) konec
+funkce smaž(d, k) vrať __smaz(d, k) konec
+funkce získej(d, k, jinak_ = nic) vrať k v d ? d[k] : jinak_ konec
+
+funkce sluč(a, b)
+    nech v = {}
+    pro každý k, h v a
+        v[k] = h
+    konec
+    pro každý k, h v b
+        v[k] = h
+    konec
+    vrať v
+konec
+
+funkce ze_dvojic(s)
+    nech v = {}
+    pro každý p v s
+        v[p[0]] = p[1]
+    konec
+    vrať v
+konec
+
+funkce spočítej(s)
+    nech v = {}
+    pro každý x v s
+        v[x] = získej(v, x, 0) + 1
+    konec
+    vrať v
+konec
+
+funkce kopie(x)
+    pokud druh(x) == "seznam" pak
+        vrať mapuj(x, kopie)
+    konec
+    pokud druh(x) == "slovník" pak
+        nech v = {}
+        pro každý k, h v x
+            v[k] = kopie(h)
+        konec
+        vrať v
+    konec
+    vrať x
+konec
+
+funkce složka_programu()
+    nech c = __slozka_programu()
+    pokud c != nic pak
+        vrať c
+    konec
+    c = __program()
+    nech i = __delka(c) - 1
+    dokud i >= 0
+        pokud c[i] == "/" nebo c[i] == "\\" pak
+            vrať c[:i + 1]
+        konec
+        i -= 1
+    konec
+    vrať ""
+konec
+
+funkce vedle_programu(cesta)
+    vrať __existuje(cesta) > 0 ? cesta : složka_programu() + cesta
+konec
+
+funkce čti_soubor(cesta)
+    nech t = __cti_soubor(cesta)
+    ověř(t != nic, "soubor '" + cesta + "' nejde přečíst")
+    vrať t
+konec
+
+funkce čti_řádky(cesta) vrať řádky(čti_soubor(cesta)) konec
+
+funkce zapiš_soubor(cesta, obsah)
+    ověř(__zapis_soubor(cesta, text(obsah), nepravda), "do souboru '" + cesta + "' nejde zapsat")
+konec
+
+funkce připiš_soubor(cesta, obsah)
+    ověř(__zapis_soubor(cesta, text(obsah), pravda), "do souboru '" + cesta + "' nejde zapsat")
+konec
+
+funkce existuje(cesta) vrať __existuje(cesta) > 0 konec
+funkce je_složka(cesta) vrať __existuje(cesta) == 2 konec
+funkce smaž_soubor(cesta) vrať __smaz_soubor(cesta) konec
+funkce vytvoř_složku(cesta) vrať __vytvor_slozku(cesta) konec
+
+funkce soubory(složka = ".")
+    nech s = __soubory(složka)
+    ověř(s != nic, "složku '" + složka + "' nejde otevřít")
+    vrať seřaď(s)
+konec
+
+funkce čas() vrať __cas() konec
+funkce čekej(milisekund) __cekej(milisekund) konec
+funkce argumenty() vrať __argumenty() konec
+funkce ukonči(kód_ = 0) __ukonci(kód_) konec
+
+nech MĚSÍCE = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"]
+nech DNY = ["pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota", "neděle"]
+
+funkce _dny_od_1970(r, m, d)
+    pokud m <= 2 pak
+        r -= 1
+        m += 12
+    konec
+    vrať 365 * r + r // 4 - r // 100 + r // 400 + (153 * (m - 3) + 2) // 5 + d - 719469
+konec
+
+třída Datum
+    funkce vytvoř(rok, měsíc = 1, den = 1, hodina = 0, minuta = 0, sekunda = 0)
+        ověř(měsíc >= 1 zároveň měsíc <= 12, "měsíc musí být od 1 do 12")
+        ověř(den >= 1 zároveň den <= dnů_v_měsíci(rok, měsíc), "takový den v měsíci není")
+        toto.rok = rok
+        toto.měsíc = měsíc
+        toto.den = den
+        toto.hodina = hodina
+        toto.minuta = minuta
+        toto.sekunda = sekunda
+    konec
+    funkce pořadí() vrať _dny_od_1970(toto.rok, toto.měsíc, toto.den) konec
+    funkce den_v_týdnu() vrať DNY[(toto.pořadí() + 3) % 7] konec
+    funkce přičti_dny(n)
+        nech d = _z_dnů(toto.pořadí() + n)
+        vrať Datum(d[0], d[1], d[2], toto.hodina, toto.minuta, toto.sekunda)
+    konec
+    funkce dnů_do(jiné) vrať jiné.pořadí() - toto.pořadí() konec
+    funkce datum_textem() vrať $"{toto.den}. {toto.měsíc}. {toto.rok}" konec
+    funkce čas_textem()
+        vrať $"{toto.hodina}:{doplň_zleva(toto.minuta, 2, "0")}:{doplň_zleva(toto.sekunda, 2, "0")}"
+    konec
+    funkce _sekundy() vrať toto.pořadí() * 86400 + toto.hodina * 3600 + toto.minuta * 60 + toto.sekunda konec
+    funkce rovná_se(b) vrať b je Datum zároveň toto._sekundy() == b._sekundy() konec
+    funkce menší_než(b) vrať toto._sekundy() < b._sekundy() konec
+    funkce na_text() vrať toto.datum_textem() + " " + toto.čas_textem() konec
+konec
+
+funkce dnů_v_měsíci(rok, měsíc)
+    pokud měsíc == 2 pak
+        vrať rok % 4 == 0 zároveň (rok % 100 != 0 nebo rok % 400 == 0) ? 29 : 28
+    konec
+    vrať měsíc v [4, 6, 9, 11] ? 30 : 31
+konec
+
+funkce _z_dnů(dnů)
+    nech z = dnů + 719468
+    nech era = z // 146097
+    nech d = z - era * 146097
+    nech r = (d - d // 1460 + d // 36524 - d // 146096) // 365
+    nech y = d - (365 * r + r // 4 - r // 100)
+    nech m = (5 * y + 2) // 153
+    nech měsíc = m < 10 ? m + 3 : m - 9
+    vrať [r + era * 400 + (měsíc <= 2 ? 1 : 0), měsíc, y - (153 * m + 2) // 5 + 1]
+konec
+
+funkce datum_z_času(sekund)
+    nech s = dolů(sekund)
+    s += __posun_casu(s) * 60
+    nech d = _z_dnů(s // 86400)
+    nech zb = s % 86400
+    vrať Datum(d[0], d[1], d[2], zb // 3600, zb % 3600 // 60, zb % 60)
+konec
+
+funkce teď() vrať datum_z_času(__cas()) konec
+
+nech BARVY = {
+    "černá": 30, "červená": 31, "zelená": 32, "žlutá": 33, "modrá": 34, "fialová": 35, "tyrkysová": 36, "bílá": 37,
+    "šedá": 90, "světle červená": 91, "světle zelená": 92, "světle žlutá": 93, "světle modrá": 94,
+    "světle fialová": 95, "světle tyrkysová": 96, "zářivě bílá": 97
+}
+nech _ESC = __znak(27) + "["
+
+funkce podle_jména(tabulka, jm, čeho)
+    pokud jm v tabulka pak
+        vrať tabulka[jm]
+    konec
+    nech n = bez_háčků(malá(__text(jm)))
+    pro každý k, h v tabulka
+        pokud bez_háčků(k) == n pak
+            vrať h
+        konec
+    konec
+    vyhoď čeho + " '" + jm + "' neznám, umím: " + __spoj(__klice(tabulka), ", ")
+konec
+
+funkce barva(t, písmo, pozadí = nic)
+    nech k = "" + podle_jména(BARVY, písmo, "barvu")
+    pokud pozadí != nic pak
+        k += ";" + (podle_jména(BARVY, pozadí, "barvu") + 10)
+    konec
+    vrať _ESC + k + "m" + t + _ESC + "0m"
+konec
+
+funkce tučně(t) vrať _ESC + "1m" + t + _ESC + "0m" konec
+funkce vymaž_obrazovku() __pis(_ESC + "2J" + _ESC + "H") konec
+funkce kurzor(x, y) __pis(_ESC + (y + 1) + ";" + (x + 1) + "H") konec
+funkce skryj_kurzor() __pis(_ESC + "?25l") konec
+funkce ukaž_kurzor() __pis(_ESC + "?25h") konec
+funkce velikost_okna() vrať __okno() konec
+funkce klávesa() vrať __klavesa(pravda) konec
+funkce stisknuto() vrať __klavesa(nepravda) konec
+funkce pípni(výška = 800, milisekund = 200) __pipni(výška, milisekund) konec
+
+nech _JSON_ÚNIKY = {"\"": "\\\"", "\\": "\\\\", "\n": "\\n", "\t": "\\t"}
+
+funkce _json_text(t)
+    nech v = ["\""]
+    pro každý z v t
+        nech k = __kod(z)
+        pokud z v _JSON_ÚNIKY pak
+            __pridej(v, _JSON_ÚNIKY[z])
+        jinak pokud k < 32 pak
+            __pridej(v, "\\u" + doplň_zleva(do_soustavy(k, 16), 4, "0"))
+        jinak
+            __pridej(v, z)
+        konec
+    konec
+    __pridej(v, "\"")
+    vrať __spoj(v, "")
+konec
+
+funkce do_json(x, odsazení = 0, _úroveň = 0)
+    nech d = druh(x)
+    pokud x == nic pak
+        vrať "null"
+    konec
+    pokud d == "pravdivost" pak
+        vrať x ? "true" : "false"
+    konec
+    pokud d == "číslo" pak
+        vrať text(x)
+    konec
+    pokud d == "text" pak
+        vrať _json_text(x)
+    konec
+    ověř(d == "seznam" nebo d == "slovník", "do JSON nejde převést " + d)
+    nech kusy = []
+    pokud d == "seznam" pak
+        pro každý p v x
+            __pridej(kusy, do_json(p, odsazení, _úroveň + 1))
+        konec
+    jinak
+        pro každý k, p v x
+            __pridej(kusy, _json_text(text(k)) + ": " + do_json(p, odsazení, _úroveň + 1))
+        konec
+    konec
+    nech z = d == "seznam" ? "[]" : "{}"
+    pokud odsazení == 0 nebo __delka(kusy) == 0 pak
+        vrať z[0] + __spoj(kusy, ", ") + z[1]
+    konec
+    nech okraj = "\n" + zopakuj(" ", odsazení * (_úroveň + 1))
+    vrať z[0] + okraj + __spoj(kusy, "," + okraj) + "\n" + zopakuj(" ", odsazení * _úroveň) + z[1]
+konec
+
+třída _Json
+    funkce vytvoř(t)
+        toto.z = __znaky(t)
+        __pridej(toto.z, "\n")
+        toto.i = 0
+    konec
+    funkce chyba(co) vyhoď $"JSON není v pořádku: {co} (znak {toto.i + 1})" konec
+    funkce mezery()
+        dokud toto.i < __delka(toto.z) - 1 zároveň _mezera(toto.z[toto.i])
+            toto.i += 1
+        konec
+        vrať toto.z[toto.i]
+    konec
+    funkce slovo(s, hodnota)
+        pro každý p v s
+            pokud toto.z[toto.i] != p pak
+                toto.chyba("neznámé slovo")
+            konec
+            toto.i += 1
+        konec
+        vrať hodnota
+    konec
+    funkce hodnota()
+        nech c = toto.mezery()
+        pokud c == "{" nebo c == "[" pak
+            nech seznam = c == "["
+            nech v = seznam ? [] : {}
+            nech uzávěr = seznam ? "]" : "}"
+            toto.i += 1
+            pokud toto.mezery() == uzávěr pak
+                toto.i += 1
+                vrať v
+            konec
+            dokud pravda
+                pokud seznam pak
+                    __pridej(v, toto.hodnota())
+                jinak
+                    pokud toto.mezery() != "\"" pak
+                        toto.chyba("klíč musí být v uvozovkách")
+                    konec
+                    nech k = toto.řetězec()
+                    pokud toto.mezery() != ":" pak
+                        toto.chyba("chybí dvojtečka")
+                    konec
+                    toto.i += 1
+                    v[k] = toto.hodnota()
+                konec
+                c = toto.mezery()
+                toto.i += 1
+                pokud c == uzávěr pak
+                    vrať v
+                konec
+                pokud c != "," pak
+                    toto.i -= 1
+                    toto.chyba("chybí čárka nebo " + uzávěr)
+                konec
+            konec
+        konec
+        pokud c == "\"" pak
+            vrať toto.řetězec()
+        konec
+        pokud c == "t" pak
+            vrať toto.slovo("true", pravda)
+        konec
+        pokud c == "f" pak
+            vrať toto.slovo("false", nepravda)
+        konec
+        pokud c == "n" pak
+            vrať toto.slovo("null", nic)
+        konec
+        vrať toto.číslo_()
+    konec
+    funkce číslo_()
+        nech a = toto.i
+        dokud toto.z[toto.i] v "+-.0123456789"
+            toto.i += 1
+        konec
+        nech c = __cislo(__spoj(toto.z[a:toto.i], ""))
+        pokud c == nic pak
+            toto.chyba("tady měla být hodnota")
+        konec
+        pokud toto.z[toto.i] v "eE" pak
+            toto.i += 1
+            a = toto.i
+            dokud toto.z[toto.i] v "+-0123456789"
+                toto.i += 1
+            konec
+            nech e = __cislo(__spoj(toto.z[a:toto.i], ""))
+            pokud e == nic pak
+                toto.chyba("špatný exponent")
+            konec
+            c = e < 0 ? c / 10 ^ -e : c * 10 ^ e
+        konec
+        vrať c
+    konec
+    funkce _kód4()
+        nech h = __spoj(toto.z[toto.i + 1:toto.i + 5], "")
+        pokud __delka(h) < 4 pak
+            toto.chyba("špatný znak \\u")
+        konec
+        toto.i += 5
+        vrať ze_soustavy(h, 16)
+    konec
+    funkce řetězec()
+        nech v = []
+        toto.i += 1
+        dokud toto.z[toto.i] != "\""
+            nech c = toto.z[toto.i]
+            pokud c == "\n" pak
+                toto.chyba("text nemá koncové uvozovky")
+            konec
+            pokud c == "\\" pak
+                toto.i += 1
+                c = toto.z[toto.i]
+                pokud c == "u" pak
+                    nech k = toto._kód4()
+                    pokud k >= 55296 zároveň k < 56320 zároveň toto.z[toto.i] == "\\" zároveň toto.z[toto.i + 1] == "u" pak
+                        toto.i += 1
+                        k = 65536 + (k - 55296) * 1024 + toto._kód4() - 56320
+                    konec
+                    __pridej(v, __znak(k))
+                    pokračuj
+                konec
+                c = získej({"n": "\n", "t": "\t", "r": __znak(13), "b": __znak(8), "f": __znak(12)}, c, c)
+            konec
+            __pridej(v, c)
+            toto.i += 1
+        konec
+        toto.i += 1
+        vrať __spoj(v, "")
+    konec
+konec
+
+funkce z_json(t)
+    nech j = _Json(t)
+    nech v = j.hodnota()
+    j.mezery()
+    pokud j.i < __delka(j.z) - 1 pak
+        j.chyba("za hodnotou ještě něco je")
+    konec
+    vrať v
+konec

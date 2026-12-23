@@ -1,0 +1,269 @@
+nech BARVY_OKNA = {
+    "černá": 0x000000, "bílá": 0xffffff, "šedá": 0x808080, "světle šedá": 0xc8c8c8, "tmavě šedá": 0x303030,
+    "červená": 0xe53935, "tmavě červená": 0x8e1b1b, "růžová": 0xf48fb1, "oranžová": 0xfb8c00, "žlutá": 0xfdd835,
+    "zelená": 0x43a047, "světle zelená": 0x9ccc65, "tmavě zelená": 0x1b5e20, "tyrkysová": 0x26c6da,
+    "modrá": 0x1e88e5, "světle modrá": 0x90caf9, "tmavě modrá": 0x0d2b52, "fialová": 0x8e24aa, "hnědá": 0x6d4c41, "zlatá": 0xffc107
+}
+
+nech KLÁVESY_OKNA = {
+    8: "backspace", 9: "tab", 13: "enter", 16: "shift", 17: "ctrl", 27: "esc", 32: "mezerník",
+    37: "vlevo", 38: "nahoru", 39: "vpravo", 40: "dolů", 46: "delete"
+}
+pro i od 0 do 25
+    KLÁVESY_OKNA[65 + i] = znak(97 + i)
+konec
+pro i od 0 do 9
+    KLÁVESY_OKNA[48 + i] = text(i)
+    KLÁVESY_OKNA[96 + i] = text(i)
+konec
+pro i od 1 do 12
+    KLÁVESY_OKNA[111 + i] = "f" + i
+konec
+nech _KÓDY = {}
+pro každý k, jm v KLÁVESY_OKNA
+    pokud není jm v _KÓDY pak
+        _KÓDY[jm] = k
+    konec
+konec
+
+funkce rgb(r, g, b)
+    vrať omez(dolů(r), 0, 255) * 65536 + omez(dolů(g), 0, 255) * 256 + omez(dolů(b), 0, 255)
+konec
+
+funkce míchej(a, b, kde)
+    a = _barva(a)
+    b = _barva(b)
+    nech m = (x, y) => x + (y - x) * kde
+    vrať rgb(m(a // 65536, b // 65536), m(a // 256 % 256, b // 256 % 256), m(a % 256, b % 256))
+konec
+
+funkce _barva(b)
+    pokud druh(b) == "číslo" pak
+        vrať b
+    konec
+    vrať podle_jména(BARVY_OKNA, b, "barvu")
+konec
+
+třída Okno
+    funkce vytvoř(šířka = 800, výška = 600, titulek = "Čeština", roztahovací = nepravda)
+        __okno_nastav(1, roztahovací ? 1 : 0)
+        toto.šířka = šířka
+        toto.výška = výška
+        toto.vidět = __okno_otevri(šířka, výška, titulek)
+        toto.snímků_za_sekundu = 60
+        toto.snímek = 0
+        toto._příště = čas()
+        toto._klávesy = []
+    konec
+    funkce ukaž()
+        nech otevřené = __okno_ukaz()
+        toto._klávesy = []
+        pokud otevřené pak
+            pro každý k v __okno_klavesy()
+                pokud k v KLÁVESY_OKNA pak
+                    přidej(toto._klávesy, KLÁVESY_OKNA[k])
+                konec
+            konec
+        konec
+        nech v = __okno_velikost()
+        toto.šířka = v[0]
+        toto.výška = v[1]
+        toto.snímek += 1
+        toto._příště += 1 / toto.snímků_za_sekundu
+        nech zbývá = (toto._příště - čas()) * 1000
+        pokud zbývá > 0 pak
+            pokud toto.vidět pak
+                čekej(zbývá)
+            konec
+        jinak pokud zbývá < -200 pak
+            toto._příště = čas()
+        konec
+        vrať otevřené
+    konec
+    funkce zavři() __okno_zavri() konec
+    funkce titulek(t) __okno_titulek(t) konec
+    funkce vymaž(barva = "bílá") __okno_obdelnik(0, 0, toto.šířka, toto.výška, _barva(barva)) konec
+    funkce bod(x, y, barva = "černá") __okno_bod(x, y, _barva(barva)) konec
+    funkce barva_bodu(x, y) vrať __okno_cti(x, y) konec
+    funkce obdélník(x, y, šířka, výška, barva = "černá") __okno_obdelnik(x, y, šířka, výška, _barva(barva)) konec
+    funkce rámeček(x, y, šířka, výška, barva = "černá", tloušťka = 1)
+        nech b = _barva(barva)
+        __okno_obdelnik(x, y, šířka, tloušťka, b)
+        __okno_obdelnik(x, y + výška - tloušťka, šířka, tloušťka, b)
+        __okno_obdelnik(x, y, tloušťka, výška, b)
+        __okno_obdelnik(x + šířka - tloušťka, y, tloušťka, výška, b)
+    konec
+    funkce kruh(x, y, poloměr, barva = "černá") __okno_kruh(x, y, poloměr, _barva(barva)) konec
+    funkce čára(x1, y1, x2, y2, barva = "černá", tloušťka = 1) __okno_cara(x1, y1, x2, y2, tloušťka, _barva(barva)) konec
+    funkce text(x, y, co, velikost = 20, barva = "černá") __okno_text(x, y, co, velikost, _barva(barva)) konec
+    funkce šířka_textu(co, velikost = 20) vrať __okno_sirka_textu(co, velikost) konec
+    funkce písmo(jméno_ = "Segoe UI", tučné = nepravda) __okno_pismo(jméno_, tučné ? 700 : 400) konec
+    funkce ořež(x = 0, y = 0, šířka = 0, výška = 0) __okno_orez(x, y, šířka, výška) konec
+    funkce text_na_střed(y, co, velikost = 20, barva = "černá")
+        toto.text((toto.šířka - toto.šířka_textu(co, velikost)) / 2, y, co, velikost, barva)
+    konec
+    funkce klávesy() vrať toto._klávesy konec
+    funkce stisk(k)
+        vrať KLÁVESY_OKNA[podle_jména(_KÓDY, k, "klávesu")] v toto._klávesy
+    konec
+    funkce drží(k)
+        vrať __okno_drzi(podle_jména(_KÓDY, k, "klávesu"))
+    konec
+    funkce myš()
+        nech m = __okno_mys()
+        vrať {x: m[0], y: m[1], "levé": m[2], "pravé": m[3], "kolečko": m[4]}
+    konec
+    funkce obrázek(o, x, y, zvětšení = 1, úhel = 0, zrcadlit = nepravda)
+        nech w = o.šířka * zvětšení
+        nech h = o.výška * zvětšení
+        __okno_obrazek(o._body, o.šířka, o.výška, x + w / 2, y + h / 2, w, h, radiány(úhel), zrcadlit, o._kryje)
+    konec
+    funkce obrázek_na(o, x, y, zvětšení = 1, úhel = 0, zrcadlit = nepravda)
+        __okno_obrazek(o._body, o.šířka, o.výška, x, y, o.šířka * zvětšení, o.výška * zvětšení, radiány(úhel), zrcadlit, o._kryje)
+    konec
+    funkce ulož_obrázek(cesta) zapiš_soubor(cesta, __okno_bmp()) konec
+konec
+
+třída Obrázek
+    funkce vytvoř(cesta = nic)
+        pokud cesta == nic pak
+            vrať
+        konec
+        nech o = __obrazek_nacti(vedle_programu(cesta))
+        ověř(o != nic, "obrázek '" + cesta + "' nejde načíst")
+        toto._nastav(o[0], o[1], o[2])
+    konec
+    funkce _nastav(šířka, výška, body)
+        toto.šířka = šířka
+        toto.výška = výška
+        toto._body = body
+        toto._kryje = __obrazek_kryje(body)
+        vrať toto
+    konec
+    funkce výřez(x, y, šířka, výška)
+        nech v = Obrázek()
+        vrať v._nastav(šířka, výška, __obrazek_vyrez(toto._body, toto.šířka, toto.výška, x, y, šířka, výška))
+    konec
+    funkce na_text() vrať $"<Obrázek {toto.šířka}x{toto.výška}>" konec
+konec
+
+funkce obrázek_ze_znaků(řádky_, barvy)
+    nech w = největší(mapuj(řádky_, délka))
+    nech h = délka(řádky_)
+    nech body = __obrazek_novy(w, h)
+    nech hotové = {}
+    pro každý z, b v barvy
+        hotové[z] = 0xff000000 + _barva(b)
+    konec
+    pro každý y, ř v řádky_
+        pro každý x, z v ř
+            pokud z v hotové pak
+                __obrazek_pis(body, w, x, y, hotové[z])
+            konec
+        konec
+    konec
+    nech v = Obrázek()
+    vrať v._nastav(w, h, body)
+konec
+
+nech _zvuků = 0
+
+třída Zvuk
+    funkce vytvoř(cesta)
+        nech zadaná = cesta
+        cesta = vedle_programu(cesta)
+        ověř(existuje(cesta), "zvuk '" + zadaná + "' neexistuje")
+        toto.cesta = cesta
+        toto._kopie = []
+        toto._další = 0
+        toto._síla = 100
+        toto._otevři()
+    konec
+    funkce _otevři()
+        _zvuků += 1
+        nech jm = "cestina" + _zvuků
+        nech chyba = __zvuk_prikaz($"open \"{toto.cesta}\" type mpegvideo alias {jm}")
+        pokud chyba != 0 pak
+            chyba = __zvuk_prikaz($"open \"{toto.cesta}\" alias {jm}")
+        konec
+        ověř(chyba == 0, $"zvuk '{toto.cesta}' nejde otevřít (chyba {chyba})")
+        přidej(toto._kopie, jm)
+        __zvuk_prikaz($"setaudio {jm} volume to {toto._síla * 10}")
+        vrať jm
+    konec
+    funkce hraj()
+        pokud toto._další >= délka(toto._kopie) pak
+            toto._otevři()
+        konec
+        __zvuk_prikaz($"play {toto._kopie[toto._další]} from 0")
+        toto._další = (toto._další + 1) % 3
+    konec
+    funkce hraj_dokola() __zvuk_prikaz($"play {toto._kopie[0]} from 0 repeat") konec
+    funkce zastav()
+        pro každý jm v toto._kopie
+            __zvuk_prikaz("stop " + jm)
+        konec
+    konec
+    funkce hlasitost(procent)
+        toto._síla = omez(dolů(procent), 0, 100)
+        pro každý jm v toto._kopie
+            __zvuk_prikaz($"setaudio {jm} volume to {toto._síla * 10}")
+        konec
+    konec
+konec
+
+funkce tóny(seznam, síla = 50)
+    nech b = []
+    pro každý t v seznam
+        nech n = dolů(t[1] * 22.05)
+        nech až = délka(t) > 2 ? t[2] : t[0]
+        nech fáze = 0.0
+        pro i od 0 do n - 1
+            nech útlum = 1 - i / n
+            nech vzorek = 0
+            pokud t[0] == 0 pak
+                vzorek = náhodně(-100, 100) / 100
+            jinak
+                fáze += (t[0] + (až - t[0]) * i / n) / 22050
+                vzorek = fáze % 1 < 0.5 ? 1 : -1
+            konec
+            přidej(b, 128 + dolů(vzorek * útlum * síla * 0.6))
+        konec
+    konec
+    nech h = bajty("RIFF")
+    funkce čtyři(n)
+        přidej_všechny(h, [n % 256, n // 256 % 256, n // 65536 % 256, n // 16777216 % 256])
+    konec
+    čtyři(36 + délka(b))
+    přidej_všechny(h, bajty("WAVEfmt "))
+    čtyři(16)
+    přidej_všechny(h, [1, 0, 1, 0])
+    čtyři(22050)
+    čtyři(22050)
+    přidej_všechny(h, [1, 0, 8, 0])
+    přidej_všechny(h, bajty("data"))
+    čtyři(délka(b))
+    vrať z_bajtů(h + b)
+konec
+
+nech EFEKTY = {
+    skok: [[300, 140, 700]], mince: [[988, 70], [1319, 220]], výstřel: [[1200, 130, 200]], výbuch: [[0, 450]],
+    zásah: [[220, 120, 80]], výhra: [[523, 110], [659, 110], [784, 110], [1047, 320]], prohra: [[392, 180], [330, 180], [262, 420]]
+}
+nech _hotové = {}
+
+funkce efekt(jm)
+    pokud není jm v _hotové pak
+        _hotové[jm] = tóny(podle_jména(EFEKTY, jm, "efekt"))
+    konec
+    __zvuk_pamet(_hotové[jm])
+konec
+
+funkce zahraj_tóny(seznam) __zvuk_pamet(tóny(seznam)) konec
+
+funkce schránka() vrať __schranka_cti() konec
+funkce do_schránky(t) vrať __schranka_dej(text(t)) konec
+funkce vyber_soubor(titulek = "Otevřít", přípona = "cestina") vrať __dialog_souboru(nepravda, titulek, "", přípona) konec
+funkce vyber_kam_uložit(titulek = "Uložit jako", soubor = "", přípona = "cestina") vrať __dialog_souboru(pravda, titulek, soubor, přípona) konec
+funkce oznam(t, titulek = "Čeština") __dotaz(text(t), titulek, 0) konec
+funkce zeptej_se(t, titulek = "Čeština") vrať __dotaz(text(t), titulek, 4) == 6 konec

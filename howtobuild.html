@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="cs" data-l="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jak sestavit Češtinu</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' width='512' height='512' role='img' aria-label='C'%3E%3Cg transform='translate(0 -4)'%3E%3Cpath fill='%23d7141a' d='M46 22H154A34 34 0 0 1 188 56V116A34 34 0 0 1 154 150H98L52 186V150H46A34 34 0 0 1 12 116V56A34 34 0 0 1 46 22Z'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='19' d='M44 68L73 96L102 68M112 112H158'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+:root{--bg:#fff;--fg:#14213a;--mut:#56637c;--blue:#1146a0;--red:#d7141a;--soft:#eef3fb;--line:#cfdaec;--term:#0f1b33}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1524;--fg:#e6ecf7;--mut:#a3b0c8;--blue:#8db6ff;--red:#ff6b67;--soft:#18233a;--line:#2d3c5a;--term:#070c17}}
+*{box-sizing:border-box}
+html[data-l=cs] [lang=en],html[data-l=en] [lang=cs]{display:none}
+body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+main,.top{max-width:860px;margin:0 auto;padding-inline:24px}
+.logo{height:44px;width:auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-top:20px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px;border-radius:4px}
+.lang{display:flex;flex:none;border:2px solid var(--blue);border-radius:8px;overflow:hidden}
+.lang button{border:0;background:none;padding:6px 16px;font-weight:600;color:var(--blue)}
+.lang button[aria-pressed=true]{background:var(--blue);color:var(--bg)}
+header{padding:40px 0 12px}
+h1{font:800 clamp(2.6rem,9vw,5.2rem)/1.06 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:-.035em;margin:0 0 .4em;color:var(--blue);text-wrap:balance}
+.lead{font-size:1.2rem;max-width:36em;margin:0}
+.warn{margin-top:28px;padding:14px 20px;border:2px solid var(--red);border-radius:8px}
+.warn p{margin:0;max-width:none}
+h2{font-size:1.65rem;line-height:1.2;letter-spacing:-.015em;margin:72px 0 14px;text-wrap:balance}
+h3{font-size:1.15rem;margin:0 0 4px;line-height:1.35}
+p{margin:0 0 12px;max-width:40em}
+a{color:var(--blue);text-underline-offset:3px}
+code,pre{font-family:"Cascadia Mono",Consolas,ui-monospace,monospace;font-size:.88em}
+p code{background:var(--soft);padding:.12em .4em;border-radius:4px;overflow-wrap:anywhere}
+.tabs{display:flex;flex-wrap:wrap;gap:4px 28px;border-bottom:2px solid var(--line);margin:20px 0 32px}
+.tabs button{background:none;border:0;border-bottom:4px solid transparent;margin-bottom:-2px;padding:8px 0;font-weight:600;color:var(--mut)}
+.tabs button[aria-selected=true]{color:var(--fg);border-color:var(--red)}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:grid;grid-template-columns:64px minmax(0,1fr);padding-bottom:30px}
+.n{font:800 2.7rem/.95 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;color:var(--blue)}
+.term{background:var(--term);color:#e6ecf7;border-radius:8px;padding:16px 20px;margin:14px 0;overflow-x:auto}
+.term pre{margin:0}
+.cmd{display:flex;align-items:stretch;background:var(--soft);border-radius:8px;margin:10px 0 14px;overflow:hidden}
+.cmd code{flex:1;min-width:0;padding:14px 18px;overflow-wrap:anywhere}
+.copy{flex:none;border:0;background:var(--blue);color:var(--bg);padding:0 18px;font-size:.9rem;font-weight:600;min-width:7.4em}
+.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:14px;align-items:center;margin:26px 0 20px;padding:0;list-style:none}
+.flow li{line-height:1.4}
+.flow b{display:block;font-size:1.1rem}
+.flow small{color:var(--mut);font-size:.92rem}
+.flow .a{color:var(--red);font-size:1.7rem;font-weight:700}
+details{border-top:1px solid var(--line)}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{padding:14px 0;font-weight:600;cursor:pointer}
+details p{padding-bottom:8px}
+footer{margin:72px 0 48px;color:var(--mut);font-size:.95rem}
+@media(max-width:640px){.logo{height:34px}.lang button{padding:6px 11px;font-size:.92rem}.steps li{grid-template-columns:44px minmax(0,1fr)}.n{font-size:2rem}.flow{grid-template-columns:1fr;gap:6px}.flow .a{transform:rotate(90deg);width:1em;line-height:1}.cmd{flex-direction:column}.copy{padding:10px}}
+</style>
+</head>
+<body>
+<div class="top"><svg class="logo" viewBox="0 0 730 200" role="img" aria-label="Čeština"><path fill="#d7141a" d="M46 22H154A34 34 0 0 1 188 56V116A34 34 0 0 1 154 150H98L52 186V150H46A34 34 0 0 1 12 116V56A34 34 0 0 1 46 22Z"/><path fill="none" stroke="#fff" stroke-width="19" d="M44 68L73 96L102 68M112 112H158"/><path fill="currentColor" d="M277.9 141.7Q260.9 141.7 248.7 134.9Q236.6 128.2 230 115.9Q223.5 103.7 223.5 87.1Q223.5 74.6 227.2 64.6Q230.8 54.7 237.9 47.5Q244.9 40.4 255.1 36.5Q265.2 32.6 277.9 32.6Q285.4 32.6 293.2 34.5Q300.9 36.4 306.6 39.8Q310.4 41.9 311.7 45.1Q313.1 48.2 312.5 51.4Q312 54.5 310 56.8Q307.9 59 304.9 59.6Q301.9 60.2 298.2 58.2Q293.7 55.5 288.8 54.4Q283.8 53.2 278.7 53.2Q268.6 53.2 261.8 57.1Q255 61.1 251.6 68.6Q248.1 76.1 248.1 87.1Q248.1 97.8 251.6 105.5Q255 113.2 261.8 117.1Q268.6 121.1 278.7 121.1Q283.5 121.1 288.5 119.9Q293.6 118.7 298.2 116.2Q302.1 114.2 305.2 114.7Q308.2 115.2 310.3 117.4Q312.3 119.6 312.8 122.6Q313.4 125.6 312.1 128.6Q310.9 131.6 307.6 133.7Q302.1 137.4 294 139.6Q285.9 141.7 277.9 141.7ZM275.2 27.4Q271.4 27.4 268.1 25.6Q264.9 23.9 262.4 20.3L252.8 7Q250.9 4.6 251.6 2.3Q252.3 0.1 254.4 -1.3Q256.5 -2.7 259.1 -2.4Q261.6 -2.2 263.7 0.2L275.2 13.4L286.9 0.2Q289.1 -2.2 291.6 -2.4Q294.1 -2.7 296.2 -1.3Q298.2 0.1 298.9 2.2Q299.6 4.4 297.8 7L288.3 20.3Q285.8 23.9 282.5 25.6Q279.3 27.4 275.2 27.4ZM361.1 141.7Q348 141.7 338.6 136.9Q329.2 132.2 324.2 123.6Q319.2 115 319.2 103.2Q319.2 91.8 324 83.2Q328.8 74.6 337.4 69.7Q346.1 64.9 357 64.9Q365 64.9 371.4 67.5Q377.9 70.1 382.5 75Q387.2 79.8 389.6 86.8Q392 93.8 392 102.3Q392 105.2 390.2 106.6Q388.4 108 384.9 108H337.8V96.3H375.6L373.2 98.5Q373.2 92.3 371.4 88.2Q369.6 84.1 366.2 82Q362.9 79.8 357.9 79.8Q352.4 79.8 348.5 82.4Q344.6 85 342.5 89.8Q340.4 94.6 340.4 101.3V102.5Q340.4 113.9 345.7 119.3Q351 124.7 361.5 124.7Q365.1 124.7 369.8 123.8Q374.4 122.9 378.5 121Q381.9 119.3 384.6 119.8Q387.3 120.3 388.8 122.3Q390.3 124.2 390.5 126.8Q390.8 129.3 389.4 131.8Q388.1 134.3 384.9 135.9Q379.8 138.8 373.4 140.2Q367.1 141.7 361.1 141.7ZM428.9 141.7Q422.3 141.7 415.3 140.4Q408.3 139.2 402.6 136.4Q399.6 134.9 398.3 132.6Q397.1 130.2 397.2 127.8Q397.4 125.5 398.8 123.5Q400.2 121.5 402.5 120.9Q404.9 120.2 407.7 121.4Q413.9 124 419 125Q424.1 126 429 126Q435.5 126 438.4 124Q441.3 122 441.3 118.7Q441.3 115.7 439.4 114.2Q437.4 112.7 433.7 112.1L417.9 109.2Q408.6 107.6 403.6 102.4Q398.6 97.2 398.6 89.2Q398.6 81.7 402.8 76.2Q407 70.7 414.4 67.8Q421.8 64.9 431.3 64.9Q438 64.9 443.7 66.1Q449.4 67.2 454.7 70Q457.4 71.3 458.5 73.5Q459.6 75.8 459.2 78.2Q458.9 80.6 457.4 82.5Q455.9 84.5 453.5 85.1Q451.2 85.7 448.2 84.5Q443.4 82.2 439.4 81.3Q435.3 80.3 431.6 80.3Q424.8 80.3 421.8 82.5Q418.8 84.7 418.8 88Q418.8 90.5 420.5 92.2Q422.3 94 425.9 94.6L441.6 97.4Q451.4 99.1 456.5 103.9Q461.6 108.8 461.6 117.2Q461.6 128.6 452.6 135.1Q443.7 141.7 428.9 141.7ZM430.2 59.8Q426.2 59.8 423 57.6Q419.9 55.4 417.8 51.5L408 33.7Q406.5 31 407.3 28.6Q408.2 26.3 410.2 25.2Q412.4 24.1 414.8 24.4Q417.2 24.8 418.8 27.2L430.2 44.5L441.6 27.2Q443.3 24.8 445.7 24.4Q448.1 24.1 450.2 25.2Q452.3 26.3 453.1 28.6Q453.9 31 452.4 33.7L442.8 51.5Q440.7 55.4 437.6 57.6Q434.4 59.8 430.2 59.8ZM506.1 141.7Q495.8 141.7 488.8 138.2Q481.8 134.8 478.4 128.2Q475.1 121.5 475.1 111.5V83.3H468.8Q464.6 83.3 462.2 81.1Q459.9 78.8 459.9 74.9Q459.9 70.7 462.2 68.5Q464.6 66.4 468.8 66.4H475.1V55Q475.1 49.2 478.1 46.3Q481.1 43.4 486.5 43.4Q492 43.4 494.9 46.3Q497.7 49.2 497.7 55V66.4H512Q516.2 66.4 518.4 68.5Q520.7 70.7 520.7 74.9Q520.7 78.8 518.4 81.1Q516.2 83.3 512 83.3H497.7V110.6Q497.7 116.9 500.6 120.1Q503.6 123.2 510 123.2Q512.2 123.2 514.2 122.8Q516.2 122.3 517.8 122.2Q519.9 122 521.2 123.4Q522.6 124.8 522.6 129.7Q522.6 133.2 521.4 135.9Q520.2 138.7 517.2 139.8Q515.2 140.6 511.9 141.1Q508.5 141.7 506.1 141.7ZM537.5 141.2Q531.9 141.2 529 138Q526.1 134.8 526.1 128.9V77.6Q526.1 71.6 529 68.4Q531.9 65.2 537.5 65.2Q542.9 65.2 545.8 68.4Q548.7 71.6 548.7 77.6V128.9Q548.7 134.8 545.9 138Q543 141.2 537.5 141.2ZM537.5 52.9Q531.1 52.9 527.8 49.9Q524.4 47 524.4 41.6Q524.4 36 527.8 33.1Q531.1 30.2 537.5 30.2Q543.8 30.2 547 33.1Q550.4 36 550.4 41.6Q550.4 47 547 49.9Q543.8 52.9 537.5 52.9ZM573.2 141.3Q567.6 141.3 564.7 138.3Q561.8 135.3 561.8 129.8V76.6Q561.8 71 564.7 68.1Q567.6 65.2 572.9 65.2Q578.3 65.2 581.1 68.1Q584 71 584 76.6V85.1L582.3 80.2Q585.8 72.8 592.6 68.8Q599.4 64.9 608.1 64.9Q617 64.9 622.7 68.2Q628.4 71.6 631.2 78.4Q634.1 85.2 634.1 95.8V129.8Q634.1 135.3 631.1 138.3Q628.2 141.3 622.7 141.3Q617.3 141.3 614.3 138.3Q611.4 135.3 611.4 129.8V96.8Q611.4 89.2 608.6 85.8Q605.9 82.4 600.2 82.4Q593 82.4 588.7 86.9Q584.4 91.4 584.4 98.9V129.8Q584.4 141.3 573.2 141.3ZM671.4 141.7Q663.3 141.7 656.9 138.5Q650.4 135.3 646.8 129.9Q643.2 124.5 643.2 117.8Q643.2 109.7 647.4 105Q651.6 100.2 661.1 98.2Q670.5 96.2 686.1 96.2H694.1V107.9H686.3Q678.6 107.9 673.9 108.7Q669.2 109.5 667.1 111.5Q665.1 113.5 665.1 116.9Q665.1 121.1 668 123.8Q671 126.5 676.5 126.5Q680.9 126.5 684.2 124.5Q687.6 122.5 689.6 118.9Q691.5 115.4 691.5 110.9V93.7Q691.5 87.1 688.5 84.3Q685.5 81.5 678.3 81.5Q674.3 81.5 669.5 82.5Q664.8 83.5 659.1 85.7Q655.8 87.2 653.2 86.4Q650.7 85.6 649.4 83.4Q648 81.2 648 78.6Q648 76 649.5 73.5Q651 71 654.5 69.8Q661.5 67 667.7 65.9Q674 64.9 679.2 64.9Q690.8 64.9 698.2 68.2Q705.6 71.6 709.4 78.6Q713.1 85.6 713.1 96.5V129.8Q713.1 135.3 710.4 138.3Q707.7 141.3 702.6 141.3Q697.5 141.3 694.7 138.3Q692 135.3 692 129.8V124.2L693 125.2Q692.1 130.2 689.2 133.9Q686.3 137.6 681.8 139.6Q677.3 141.7 671.4 141.7Z"/></svg><div class="lang" role="group" aria-label="Jazyk / Language"><button type="button" data-set="cs" aria-pressed="true">Čeština</button><button type="button" data-set="en" aria-pressed="false">English</button></div></div>
+<main>
+<header>
+<h1><span lang="cs">Sestav si Češtinu</span><span lang="en">Build Čeština yourself</span></h1>
+<p class="lead" lang="cs">Čeština je programovací jazyk s českými klíčovými slovy. Tady je návod, jak si z jejích zdrojových kódů vyrobit vlastní program. Hotový <b>.exe</b> tu ke stažení není: vyrobíš si ho sám a víš, z čeho vznikl.</p><p class="lead" lang="en">Čeština is a programming language with Czech keywords. This guide shows how to turn its source code into your own program. There is no ready-made <b>.exe</b> to download: you build it yourself, so you know what it was made from.</p>
+<div class="warn"><p lang="cs"><b>Tohle není finální verze.</b> Můžou v ní být chyby. Sestavuješ a spouštíš ji na vlastní nebezpečí.</p><p lang="en"><b>This is not a final release.</b> It may contain bugs. You build and run it at your own risk.</p></div>
+</header>
+
+<h2><span lang="cs">Postup</span><span lang="en">Steps</span></h2>
+<div class="tabs" role="tablist">
+<button type="button" role="tab" id="t1" aria-controls="p1" aria-selected="true">Windows</button>
+<button type="button" role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1">Linux</button>
+<button type="button" role="tab" id="t3" aria-controls="p3" aria-selected="false" tabindex="-1"><span lang="cs">Už Češtinu mám</span><span lang="en">I already have Čeština</span></button>
+</div>
+<section role="tabpanel" id="p1" aria-labelledby="t1"><ol class="steps"><li><span class="n" aria-hidden="true">1</span><div><h3><span lang="cs">Nainstaluj Go</span><span lang="en">Install Go</span></h3><p lang="cs">Stáhni ho z <a href="https://go.dev/dl">go.dev/dl</a> a projdi instalátorem. Stačí verze 1.22 nebo novější. Pokud máš otevřený terminál, zavři ho a otevři znovu.</p><p lang="en">Get it from <a href="https://go.dev/dl">go.dev/dl</a> and run the installer. Version 1.22 or newer is enough. If a terminal is open, close it and open a new one.</p></div></li><li><span class="n" aria-hidden="true">2</span><div><h3><span lang="cs">Stáhni zdrojové kódy</span><span lang="en">Download the source code</span></h3><p lang="cs">V repozitáři klikni na <b>Code</b> a <b>Download ZIP</b>. Zip rozbal do vlastní složky.</p><p lang="en">In the repository, click <b>Code</b>, then <b>Download ZIP</b>. Extract the zip into its own folder.</p></div></li><li><span class="n" aria-hidden="true">3</span><div><h3><span lang="cs">Spusť sestav.bat</span><span lang="en">Run sestav.bat</span></h3><p lang="cs">Dvakrát na něj klikni. Trvá to pár sekund, poprvé i déle.</p><p lang="en">Double-click it. It takes a few seconds, longer the first time.</p><div class="term" role="img" aria-label="sestav.bat"><pre>POZOR: Tohle neni finalni verze Cestiny.
+Sestavujes a spoustis ji na vlastni nebezpeci.
+
+1/2 Sestavuji zavadec v Go...
+2/2 Zavadec preklada Cestinu...
+Hotovo: cestina-nova.exe (744 kB)
+SHA256: 5cbe295e...</pre></div><p lang="cs">Ve složce přibude <code>cestina-nova.exe</code>. To je celá Čeština. Přejmenuj si ji, jak chceš.</p><p lang="en">A file named <code>cestina-nova.exe</code> appears in the folder. That is the whole language. Rename it however you like.</p></div></li></ol></section>
+<section role="tabpanel" id="p2" aria-labelledby="t2" hidden><ol class="steps"><li><span class="n" aria-hidden="true">1</span><div><h3><span lang="cs">Nainstaluj Go</span><span lang="en">Install Go</span></h3><p lang="cs">Verzi 1.22 nebo novější, z balíčků systému nebo z <a href="https://go.dev/dl">go.dev/dl</a>.</p><p lang="en">Version 1.22 or newer, from your package manager or <a href="https://go.dev/dl">go.dev/dl</a>.</p></div></li><li><span class="n" aria-hidden="true">2</span><div><h3><span lang="cs">Stáhni a rozbal zdrojové kódy</span><span lang="en">Download and extract the source code</span></h3><p lang="cs">Pak otevři terminál ve složce, kde leží <code>sestav.sh</code>.</p><p lang="en">Then open a terminal in the folder that contains <code>sestav.sh</code>.</p></div></li><li><span class="n" aria-hidden="true">3</span><div><h3><span lang="cs">Spusť skript</span><span lang="en">Run the script</span></h3><div class="cmd"><code>sh sestav.sh</code><button type="button" class="copy"><span lang="cs">Kopírovat</span><span lang="en">Copy</span></button></div><p lang="cs">Vznikne <code>cestina-nova.exe</code>, tedy program pro Windows.</p><p lang="en">This produces <code>cestina-nova.exe</code>, which is a Windows program.</p></div></li></ol></section>
+<section role="tabpanel" id="p3" aria-labelledby="t3" hidden><ol class="steps"><li><span class="n" aria-hidden="true">1</span><div><h3><span lang="cs">Dej svoji Češtinu ke zdrojovým kódům</span><span lang="en">Put your Čeština next to the source code</span></h3><p lang="cs">Program, který sis dřív sestavil, pojmenuj <code>cestina.exe</code> a dej ho do složky, kde leží <code>prekladac</code> a <code>knihovna</code>. Go v tomhle případě nepotřebuješ.</p><p lang="en">Name the program you built earlier <code>cestina.exe</code> and put it in the folder that contains <code>prekladac</code> and <code>knihovna</code>. You do not need Go for this route.</p></div></li><li><span class="n" aria-hidden="true">2</span><div><h3><span lang="cs">Otevři tam terminál a spusť</span><span lang="en">Open a terminal there and run</span></h3><div class="cmd"><code>.\cestina sestav prekladac/hlavni.cestina cestina-nova.exe --bez-radku --zdroje .</code><button type="button" class="copy"><span lang="cs">Kopírovat</span><span lang="en">Copy</span></button></div><p lang="cs">Čeština přeloží sama sebe. Hodí se, když ve zdrojových kódech něco změníš.</p><p lang="en">Čeština compiles itself. This is handy when you have changed something in the source.</p></div></li></ol></section>
+
+<h2><span lang="cs">Ověř, že se sestavení povedlo</span><span lang="en">Check your build</span></h2>
+<p lang="cs">Ze stejných zdrojových kódů vyjde pokaždé stejný soubor, do posledního bajtu. Když ti vyjde stejný kontrolní součet jako tady, máš přesně tenhle program, beze změny.</p><p lang="en">The same source always produces the same file, down to the last byte. If your checksum matches the one here, you have exactly this program, unmodified.</p>
+<p lang="cs">Skript součet vypíše na konci. Ve Windows ho zjistíš i ručně:</p><p lang="en">The script prints the checksum at the end. On Windows you can also get it by hand:</p>
+<div class="cmd"><code>certutil -hashfile cestina-nova.exe SHA256</code><button type="button" class="copy"><span lang="cs">Kopírovat</span><span lang="en">Copy</span></button></div>
+<p lang="cs">Pro verzi 2.3 má vyjít:</p><p lang="en">For version 2.3 the result should be:</p>
+<div class="cmd"><code>5cbe295ec91c4e0e30ccbd498cc51848f5e861145620347093380ab356cc53b9</code><button type="button" class="copy"><span lang="cs">Kopírovat</span><span lang="en">Copy</span></button></div>
+
+<h2><span lang="cs">Proč je k tomu potřeba Go</span><span lang="en">Why Go is needed</span></h2>
+<p lang="cs">Překladač Češtiny je napsaný v Češtině. Poprvé ho tedy musí přečíst něco jiného. Od toho je tu zavaděč: malá verze Češtiny napsaná v Go.</p><p lang="en">The Čeština compiler is written in Čeština, so something else has to read it the first time. That is the job of the loader, a small version of Čeština written in Go.</p>
+<ol class="flow">
+<li><b>zavadec</b><small><span lang="cs">Go z něj sestaví malou Češtinu</span><span lang="en">Go builds a small Čeština from it</span></small></li>
+<li class="a" aria-hidden="true">→</li>
+<li><b>prekladac + knihovna</b><small><span lang="cs">zavaděč přečte zdrojové kódy</span><span lang="en">the loader reads the source code</span></small></li>
+<li class="a" aria-hidden="true">→</li>
+<li><b>cestina-nova.exe</b><small><span lang="cs">hotová Čeština, Go už nepotřebuje</span><span lang="en">the finished language, no Go required</span></small></li>
+</ol>
+
+<h2><span lang="cs">Když něco nejde</span><span lang="en">If something goes wrong</span></h2>
+<details><summary><span lang="cs">Skript píše „Chybi Go“</span><span lang="en">The script says “Chybi Go”</span></summary><p lang="cs">Go není nainstalované, nebo o něm Windows ještě neví. Nainstaluj ho, zavři okno a spusť <code>sestav.bat</code> znovu.</p><p lang="en">That means “Go is missing”. Either it is not installed or Windows has not noticed it yet. Install it, close the window and run <code>sestav.bat</code> again.</p></details><details><summary><span lang="cs">Kontrolní součet nesedí</span><span lang="en">The checksum does not match</span></summary><p lang="cs">Nejčastěji je na vině jiná verze zdrojových kódů, nebo konce řádků, které při stahování změnil Git. Stáhni kódy znovu přes <b>Download ZIP</b>. Součet dole platí jen pro verzi 2.3.</p><p lang="en">Most often the source is a different version, or Git changed the line endings while downloading. Download the code again with <b>Download ZIP</b>. The checksum below is only valid for version 2.3.</p></details><details><summary><span lang="cs">Proč tu není hotový .exe?</span><span lang="en">Why is there no ready-made .exe?</span></summary><p lang="cs">Program není podepsaný a Windows u takových stažených souborů ukazují varování. Navíc bys musel věřit, že v něm je opravdu to, co ve zdrojových kódech. Když si ho sestavíš sám, odpadá obojí.</p><p lang="en">The program is not signed, and Windows shows warnings for downloaded files like that. You would also have to trust that it really matches the source. Building it yourself avoids both.</p></details><details><summary><span lang="cs">Potřebuju Go i potom?</span><span lang="en">Do I still need Go afterwards?</span></summary><p lang="cs">Ne. Hotová Čeština nepotřebuje nic dalšího a příště se umí sestavit sama.</p><p lang="en">No. The finished program needs nothing else, and next time it can build itself.</p></details>
+<footer><p lang="cs">Návod pro Češtinu 2.3.</p><p lang="en">Guide for Čeština 2.3.</p></footer>
+</main>
+<script>
+(function(){
+var d=document,root=d.documentElement,titles={cs:'Jak sestavit Češtinu',en:'How to build Čeština'};
+function lang(l,save){root.dataset.l=l;root.lang=l;d.title=titles[l];d.querySelectorAll('[data-set]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.set===l)});if(save)try{localStorage.setItem('jazyk',l)}catch(e){}}
+var s=null;try{s=localStorage.getItem('jazyk')}catch(e){}
+var h=location.hash.slice(1);
+lang(titles[h]?h:titles[s]?s:/^(cs|sk)/.test(navigator.language||'cs')?'cs':'en');
+d.querySelectorAll('[data-set]').forEach(function(b){b.onclick=function(){lang(b.dataset.set,true)}});
+var tabs=[].slice.call(d.querySelectorAll('[role=tab]'));
+function tab(x,f){tabs.forEach(function(b){var on=b===x;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;d.getElementById(b.getAttribute('aria-controls')).hidden=!on});if(f)x.focus()}
+tabs.forEach(function(b,i){b.onclick=function(){tab(b)};b.onkeydown=function(e){var k=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(k)tab(tabs[(i+k+tabs.length)%tabs.length],true)}});
+d.querySelectorAll('.copy').forEach(function(b){var o=b.innerHTML;b.onclick=function(){var c=b.previousElementSibling,ok=function(){b.innerHTML='<span lang="cs">Hotovo</span><span lang="en">Copied</span>';setTimeout(function(){b.innerHTML=o},1500)},sel=function(){var r=d.createRange();r.selectNodeContents(c);var g=getSelection();g.removeAllRanges();g.addRange(r);try{if(d.execCommand('copy'))ok()}catch(e){}};if(navigator.clipboard)navigator.clipboard.writeText(c.textContent).then(ok,sel);else sel()}});
+})();
+</script>
+</body>
+</html>
