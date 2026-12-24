@@ -37,6 +37,8 @@ nech sb_potvrzeno = 0
 nech obsluha = 0
 nech mez_zasobniku = 0
 nech ma_toto = 0
+nech verze_metod = 0
+nech bez_pameti = 0
 nech trida_chyba = 0
 nech kes_t = 0
 nech kes_i = 0
@@ -380,7 +382,10 @@ funkce projdi_oznacene()
         pokud typ == T_POLE pak
             nech i = p[1] + 1
             dokud i > 1
-                oznac(p[i])
+                nech v = p[i]
+                pokud není __a(v, 1) zároveň v > 16 pak
+                    oznac(v)
+                konec
                 i -= 1
             konec
         jinak pokud typ == T_SEZNAM pak
@@ -492,8 +497,8 @@ funkce uklid()
     konec
     hledat_od = 0
     nech navic = zije // 65536
-    pokud navic < 512 pak
-        navic = 512
+    pokud navic < 128 pak
+        navic = 128
     konec
     bloku_mez = bloku_plnych + navic
 konec
@@ -539,6 +544,16 @@ funkce nova_bunka(h)
     nech p = alokuj(T_BUNKA, 16)
     p[1] = h
     vrať p
+konec
+
+funkce volny(h)
+    pokud __a(h, 1) nebo h < 16 pak
+        vrať h
+    konec
+    pokud __a(h[0], 0x2ff) == 0x201 pak
+        h[0] = h[0] - 0x200
+    konec
+    vrať h
 konec
 
 funkce je_cislo(v)
@@ -619,14 +634,38 @@ funkce sb_cele(n)
         konec
         n = -n
     konec
-    nech d = 1
-    dokud n // d >= 10
-        d = d * 10
+    nech p = cifry(n)
+    sb_bajty(p, pom + 200 - p)
+konec
+
+funkce cifry(n)
+    nech p = pom + 200
+    dokud pravda
+        nech q = __deset(n)
+        p -= 1
+        __b_dej(p, 48 + n - q * 10)
+        n = q
+        pokud n == 0 pak
+            vrať p
+        konec
     konec
-    dokud d > 0
-        sb_bajt(48 + n // d % 10)
-        d = d // 10
+konec
+
+funkce text_s_cislem(t, n, vpredu)
+    nech p = cifry(n)
+    nech k = pom + 200 - p
+    nech v = text_misto(t[1] + k)
+    nech c = v + 32
+    pokud není vpredu pak
+        __kopiruj(c, t + 32, t[1])
+        c += t[1]
     konec
+    __kopiruj(c, p, k)
+    pokud vpredu pak
+        __kopiruj(c + k, t + 32, t[1])
+    konec
+    v[2] = t[2] + k
+    vrať v
 konec
 
 funkce sb_velke(z)
@@ -901,14 +940,22 @@ funkce otisk(t)
     pokud h != 0 pak
         vrať h
     konec
-    h = 5381
     nech p = t + 32
-    nech e = p + t[1]
-    dokud p < e
-        h = h * 33 + __b(p)
-        p += 1
+    nech n = t[1]
+    h = n * 0x9e3779b97f4a7
+    dokud n >= 8
+        h = __xor(h, p[0]) * 0x2545f4914f6cdd1d
+        h = __xor(h, __vpravo(h, 32))
+        p += 8
+        n -= 8
     konec
-    h = __a(__xor(h, __vpravo(h, 17)), 0x3fffffffffffffff)
+    nech w = 0
+    dokud n > 0
+        n -= 1
+        w = __vlevo(w, 8) + __b(p + n)
+    konec
+    h = __xor(h, w) * 0x2545f4914f6cdd1d
+    h = __a(__xor(h, __vpravo(h, 32)), 0x3fffffffffffffff)
     pokud h == 0 pak
         h = 1
     konec
@@ -1036,6 +1083,7 @@ funkce nova_chyba(zprava)
     nech o = alokuj(T_OBJEKT, 24)
     o[1] = trida_chyba
     o[2] = NIC_
+    o[3] = 0
     o[2] = novy_slovnik(4)
     dej_klic(o[2], "zpráva", zprava)
     vrať o
@@ -1052,7 +1100,7 @@ funkce vyhod_(h)
         nech r = __rbp()
         dokud r != 0 zároveň r < dno zároveň s[1] < 7
             nech x = radek_adresy(r[1])
-            pokud x >= 0 pak
+            dokud x >= 0 zároveň s[1] < 7
                 nech d = novy_seznam(2)
                 pridej(d, __a(x, 0xffffff) * 2 + 1)
                 pridej(d, __vpravo(x, 24) * 2 + 1)
@@ -1060,6 +1108,16 @@ funkce vyhod_(h)
                 pokud s[1] == 1 pak
                     pokud najdi_klic(h[2], "řádek") < 0 pak
                         dej_klic(h[2], "řádek", __a(x, 0xffffff) * 2 + 1)
+                    konec
+                konec
+                x = -1
+                pokud radek_dal != 0 pak
+                    pokud __d(radek_dal) == __d(radek_dal - 8) pak
+                        x = __d(radek_dal + 4)
+                    konec
+                    radek_dal += 8
+                    pokud radek_dal >= radek_mez pak
+                        radek_dal = 0
                     konec
                 konec
             konec
@@ -1082,8 +1140,12 @@ funkce znovu(h)
     __skoc(obsluha, h)
 konec
 
+nech radek_dal = 0
+nech radek_mez = 0
+
 funkce radek_adresy(a)
     nech i = 0
+    radek_dal = 0
     dokud i < tabulek
         nech t = tabulky + i * 32
         pokud a >= t[0] zároveň a <= t[1] pak
@@ -1100,6 +1162,10 @@ funkce radek_adresy(a)
             konec
             pokud lo < t[3] pak
                 pokud __d(t[2] + lo * 8) == x pak
+                    radek_mez = t[2] + t[3] * 8
+                    pokud lo + 1 < t[3] pak
+                        radek_dal = t[2] + lo * 8 + 8
+                    konec
                     vrať __d(t[2] + lo * 8 + 4)
                 konec
             konec
@@ -1191,6 +1257,35 @@ funkce chci_des(v)
     ocekaval("číslo", v)
 konec
 
+funkce spatny_typ(h, co, typ)
+    nech z = sb_n
+    sb_text(co)
+    sb_text(" má být ")
+    sb_text(typ)
+    sb_text(", ale je to ")
+    pokud typ_(h) == T_DES pak
+        sb_text("desetinné číslo ")
+        sb_hodnota(h, 1, 0)
+    jinak pokud typ_(h) == T_VELKE pak
+        sb_text("příliš velké číslo")
+    jinak pokud __a(h, 1) pak
+        sb_text("číslo ")
+        sb_hodnota(h, 1, 0)
+    jinak pokud typ_(h) == T_OBJEKT pak
+        sb_hodnota(h, 1, 0)
+    jinak
+        sb_text(druh(h))
+    konec
+    vyhod_(sb_hotovo(z))
+konec
+
+funkce desetinny_typ(h, co, typ)
+    pokud typ_(h) != T_VELKE pak
+        spatny_typ(h, co, typ)
+    konec
+    vrať desetinne(chci_des(h))
+konec
+
 nech cele_h = 0
 funkce cele(v)
     pokud __a(v, 1) pak
@@ -1245,6 +1340,10 @@ funkce hlidej(f)
     p[0] = T_DES
     p[1] = f
     vrať p
+konec
+
+funkce prilis()
+    chyba("výsledek je příliš velký", "", "")
 konec
 
 funkce zaporne(z)
@@ -1590,7 +1689,7 @@ funkce pretizeno(jm, a, b)
     pokud typ_(a) == T_OBJEKT pak
         nech f = clen(a[1], jm)
         pokud f != 0 pak
-            vrať volej2(f, a, b)
+            vrať volej2(f, a, volny(b))
         konec
     konec
     vrať 0
@@ -1613,6 +1712,16 @@ funkce plus(a, b)
     konec
     nech ta = typ_(a)
     nech tb = typ_(b)
+    pokud ta == T_TEXT pak
+        pokud tb == T_TEXT pak
+            vrať spoj2(a, b)
+        konec
+        pokud __a(b, 1) zároveň b > 0 pak
+            vrať text_s_cislem(a, __vpravo(b, 1), 0)
+        konec
+    jinak pokud tb == T_TEXT zároveň __a(a, 1) zároveň a > 0 pak
+        vrať text_s_cislem(b, __vpravo(a, 1), 1)
+    konec
     pokud ta == T_DES zároveň tb == T_DES pak
         vrať hlidej(__fadd(a[1], b[1]))
     konec
@@ -1844,6 +1953,14 @@ funkce bitu(v)
 konec
 
 funkce mocnina(a, b)
+    pokud b == 5 pak
+        pokud __a(a, 1) pak
+            vrať krat(a, a)
+        konec
+        pokud typ_(a) == T_DES pak
+            vrať hlidej(__fmul(a[1], a[1]))
+        konec
+    konec
     pokud není je_cislo(a) nebo není je_cislo(b) pak
         nejde("^", a, b)
     konec
@@ -2186,7 +2303,7 @@ funkce cti_index(x, k)
             sb_hodnota(k, 1, 0)
             vyhod_(sb_hotovo(i))
         konec
-        vrať x[4][i * 2 + 3]
+        vrať volny(x[4][i * 2 + 3])
     konec
     pokud t == T_TEXT pak
         i = index_do(x[2], k)
@@ -2280,7 +2397,7 @@ funkce prvky(x, dva)
             pokud k != 0 pak
                 pridej(a, k)
                 pokud dva pak
-                    pridej(b, x[4][i * 2 + 3])
+                    pridej(b, volny(x[4][i * 2 + 3]))
                 konec
             konec
             i += 1
@@ -2479,7 +2596,6 @@ funkce najdi_klic(d, k)
 konec
 
 funkce dej_klic(d, k, h)
-    k = uprav_klic(k)
     nech i = najdi_klic(d, k)
     pokud i >= 0 pak
         d[4][i * 2 + 3] = h
@@ -2496,6 +2612,7 @@ funkce dej_klic(d, k, h)
             prerejstrikuj(d)
         konec
     konec
+    k = uprav_klic(k)
     i = d[2]
     d[4][i * 2 + 2] = k
     d[4][i * 2 + 3] = h
@@ -2563,6 +2680,7 @@ funkce nova_trida(jm, rodic, ma)
 konec
 
 funkce dej_clen(t, jm, h)
+    verze_metod += 1
     dej_klic(t[3], jm, h)
 konec
 
@@ -2611,7 +2729,7 @@ funkce najdi_pole(x, jm)
     pokud t == T_OBJEKT pak
         i = najdi_klic(x[2], jm)
         pokud i >= 0 pak
-            vrať x[2][4][i * 2 + 3]
+            vrať volny(x[2][4][i * 2 + 3])
         konec
         i = clen(x[1], jm)
         ma_toto = je_metoda(i)
@@ -2625,7 +2743,7 @@ funkce najdi_pole(x, jm)
     pokud t == T_SLOVNIK pak
         i = najdi_klic(x, jm)
         pokud i >= 0 pak
-            vrať x[4][i * 2 + 3]
+            vrať volny(x[4][i * 2 + 3])
         konec
     konec
     vrať 0
@@ -2678,10 +2796,21 @@ konec
 funkce uloz_pole(x, jm, h)
     nech t = typ_(x)
     pokud t == T_OBJEKT pak
+        nech n = x[2][1]
         dej_klic(x[2], jm, h)
+        pokud x[3] != 0 zároveň typ_(h) != T_DES pak
+            x[3] = 0
+        konec
+        pokud x[2][1] != n zároveň bez_pameti == 0 pak
+            pokud clen(x[1], jm) != 0 pak
+                bez_pameti = 1
+                verze_metod += 1
+            konec
+        konec
     jinak pokud t == T_SLOVNIK pak
         dej_klic(x, jm, h)
     jinak pokud t == T_TRIDA pak
+        verze_metod += 1
         dej_klic(x[3], jm, h)
     jinak
         nech z = sb_n
@@ -2691,6 +2820,53 @@ funkce uloz_pole(x, jm, h)
         sb_text("' nejde uložit")
         vyhod_(sb_hotovo(z))
     konec
+konec
+
+funkce over_rozvrh(o, l)
+    o[0] = o[0] + 0x100000000
+    nech d = o[2]
+    nech p = l + 8
+    nech n = l[0]
+    dokud n > 0
+        nech i = p[0]
+        pokud i >= d[2] pak
+            vrať 0
+        konec
+        pokud d[4][i * 2 + 2] != p[1] pak
+            vrať 0
+        konec
+        pokud p[2] pak
+            pokud typ_(d[4][i * 2 + 3]) != T_DES pak
+                vrať 0
+            konec
+        konec
+        p += 24
+        n -= 1
+    konec
+    o[3] = l
+    vrať 1
+konec
+
+funkce zapamatuj_misto(x, jm, pamet)
+    pokud typ_(x) == T_OBJEKT pak
+        x = x[2]
+    konec
+    pokud typ_(x) == T_SLOVNIK pak
+        nech i = najdi_klic(x, jm)
+        pokud i >= 0 pak
+            pamet[0] = i * 2 + 2
+        konec
+    konec
+konec
+
+funkce cti_pole_k(x, jm, pamet)
+    zapamatuj_misto(x, jm, pamet)
+    vrať cti_pole(x, jm)
+konec
+
+funkce uloz_pole_k(x, jm, h, pamet)
+    uloz_pole(x, jm, h)
+    zapamatuj_misto(x, jm, pamet)
 konec
 
 funkce najdi_metodu(x, jm, vestavena)
@@ -2703,6 +2879,24 @@ funkce najdi_metodu(x, jm, vestavena)
         vrať vestavena
     konec
     neni_pole(x, jm, "funkci ")
+konec
+
+funkce najdi_metodu_k(x, jm, vestavena, pamet, n)
+    nech h = najdi_metodu(x, jm, vestavena)
+    pokud typ_(x) == T_OBJEKT zároveň ma_toto zároveň bez_pameti == 0 zároveň typ_(h) == T_FUNKCE pak
+        pokud h[2] != 0 pak
+            vrať h
+        konec
+        pamet[0] = x[1]
+        nech popis = h[1]
+        pamet[3] = popis[0]
+        pokud popis[6] != 0 zároveň popis[2] == n zároveň popis[3] == n pak
+            pamet[3] = popis[6]
+        konec
+        pamet[1] = h
+        pamet[2] = verze_metod
+    konec
+    vrať h
 konec
 
 funkce metoda_rodice(t, jm)
@@ -2740,6 +2934,7 @@ funkce volej_pomalu(f, n, ptr)
         nech o = alokuj(T_OBJEKT, 24)
         o[1] = f
         o[2] = d
+        o[3] = 0
         nech v = clen(f, "vytvor")
         pokud v != 0 pak
             __volej_pole(v, n + 1, o, ptr)
@@ -2874,9 +3069,219 @@ funkce p_splachni()
     vrať NIC_
 konec
 
+funkce p_napln(s, n, h)
+    chci_seznam(s)
+    pokud není __a(n, 1) nebo n < 3 pak
+        vrať NE
+    konec
+    n = (n - 1) // 2
+    s[3] = nove_pole(n)
+    s[2] = n
+    nech p = s[3] + 16
+    nech i = 0
+    dokud i < n
+        p[i] = h
+        i += 1
+    konec
+    s[1] = n
+    vrať ANO
+konec
+
 funkce p_pridej(s, x)
     pridej(chci_seznam(s), x)
     vrať NIC_
+konec
+
+nech prihradky = __pole(2048)
+
+funkce roztrid(a, b, n)
+    nech nej = a[0]
+    nech nejv = nej
+    nech p = a
+    nech konec_ = a + n * 16
+    dokud p < konec_
+        nech k = p[0]
+        pokud k < nej pak
+            nej = k
+        konec
+        pokud k > nejv pak
+            nejv = k
+        konec
+        p += 16
+    konec
+    nech sire = nejv - nej
+    nech bit = 0
+    nech prohozeno = 0
+    dokud bit < 64
+        pokud __vpravo(sire, bit) == 0 pak
+            vrať prohozeno
+        konec
+        nech c = prihradky
+        nech i = 0
+        dokud i < 2048
+            c[i] = 0
+            i += 1
+        konec
+        konec_ = a + n * 16
+        p = a
+        dokud p < konec_
+            i = __a(__vpravo(p[0] - nej, bit), 2047)
+            c[i] = c[i] + 1
+            p += 16
+        konec
+        nech kam = b
+        i = 0
+        dokud i < 2048
+            nech kolik = c[i]
+            c[i] = kam
+            kam += kolik * 16
+            i += 1
+        konec
+        p = a
+        dokud p < konec_
+            i = __a(__vpravo(p[0] - nej, bit), 2047)
+            nech z = c[i]
+            z[0] = p[0]
+            z[1] = p[1]
+            c[i] = z + 16
+            p += 16
+        konec
+        p = a
+        a = b
+        b = p
+        prohozeno = 1 - prohozeno
+        bit += 11
+    konec
+    vrať prohozeno
+konec
+
+funkce p_serad(klice, hodnoty, sestupne)
+    pokud typ_(klice) != T_SEZNAM nebo typ_(hodnoty) != T_SEZNAM nebo (sestupne != ANO zároveň sestupne != NE) pak
+        vrať NIC_
+    konec
+    nech n = klice[1]
+    pokud n != hodnoty[1] pak
+        vrať NIC_
+    konec
+    nech celych = 0
+    nech des = 0
+    nech textu = 0
+    nech i = 0
+    nech k = 0
+    dokud i < n
+        k = klice[3][i + 2]
+        pokud __a(k, 1) pak
+            celych += 1
+        jinak pokud typ_(k) == T_DES pak
+            des += 1
+        jinak pokud typ_(k) == T_TEXT pak
+            textu += 1
+        jinak
+            vrať NIC_
+        konec
+        i += 1
+    konec
+    pokud textu != 0 zároveň textu != n pak
+        vrať NIC_
+    konec
+    nech v = novy_seznam(n)
+    nech a = nove_pole(n * 2 + 2)
+    nech b = nove_pole(n * 2 + 2)
+    a += 16
+    b += 16
+    i = 0
+    dokud i < n
+        k = klice[3][i + 2]
+        pokud des != 0 pak
+            pokud __a(k, 1) pak
+                nech c = __sar(k, 1)
+                pokud c > 9007199254740992 nebo c < -9007199254740992 pak
+                    vrať NIC_
+                konec
+                k = __zcela(c)
+            jinak
+                k = k[1]
+            konec
+            pokud k < 0 pak
+                k = -__a(k, 0x7fffffffffffffff)
+            konec
+        konec
+        pokud textu == 0 zároveň sestupne == ANO pak
+            k = -1 - k
+        konec
+        a[i * 2] = k
+        a[i * 2 + 1] = hodnoty[3][i + 2]
+        i += 1
+    konec
+    nech usek = 1
+    pokud textu == 0 zároveň n > 200 pak
+        pokud roztrid(a, b, n) pak
+            nech w = a
+            a = b
+            b = w
+        konec
+        usek = n
+    konec
+    dokud usek < n
+        i = 0
+        nech z = b
+        dokud i < n
+            nech p = a + i * 16
+            nech q = p + usek * 16
+            nech konec_ = a + n * 16
+            nech qk = q + usek * 16
+            pokud q > konec_ pak
+                q = konec_
+            konec
+            pokud qk > konec_ pak
+                qk = konec_
+            konec
+            nech pk = q
+            dokud p < pk zároveň q < qk
+                nech druhy = 0
+                pokud textu == 0 pak
+                    druhy = q[0] < p[0]
+                jinak
+                    druhy = texty_porovnej(q[0], p[0])
+                    pokud sestupne == ANO pak
+                        druhy = druhy > 0
+                    jinak
+                        druhy = druhy < 0
+                    konec
+                konec
+                pokud druhy pak
+                    z[0] = q[0]
+                    z[1] = q[1]
+                    q += 16
+                jinak
+                    z[0] = p[0]
+                    z[1] = p[1]
+                    p += 16
+                konec
+                z += 16
+            konec
+            pokud p < pk pak
+                __kopiruj(z, p, pk - p)
+                z += pk - p
+            konec
+            pokud q < qk pak
+                __kopiruj(z, q, qk - q)
+                z += qk - q
+            konec
+            i += usek * 2
+        konec
+        z = a
+        a = b
+        b = z
+        usek = usek * 2
+    konec
+    i = 0
+    dokud i < n
+        v[3][i + 2] = a[i * 2 + 1]
+        i += 1
+    konec
+    v[1] = n
+    vrať v
 konec
 
 funkce p_vloz_na(s, kam, x)
@@ -3609,6 +4014,94 @@ funkce p_cti_soubor(c)
     vrať sb_hotovo(z)
 konec
 
+funkce p_cti_kus(c, posun_, kolik)
+    posun_ = chci_cele(posun_)
+    kolik = chci_cele(kolik)
+    pokud kolik < 1 nebo kolik > 0x40000000 pak
+        vrať NIC_
+    konec
+    nech p = sirokych
+    nech odkud = 0
+    pokud posun_ < 0 pak
+        odkud = 2
+    konec
+    pokud c != NIC_ pak
+        p = cesta(c, sirokych)
+    konec
+    nech h = 0
+    nech t = 0
+    nech n = 0
+    nech m = 0
+    pokud __WIN pak
+        pokud c == NIC_ pak
+            n = __a(__api("kernel32", "GetModuleFileNameW", 0, sirokych, 2000), 0xffffffff)
+            pokud n == 0 pak
+                vrať NIC_
+            konec
+            __b_dej(sirokych + n * 2, 0)
+            __b_dej(sirokych + n * 2 + 1, 0)
+        konec
+        h = __api("kernel32", "CreateFileW", p, 0x80000000, 7, 0, 3, 128, 0)
+        pokud h == -1 pak
+            vrať NIC_
+        konec
+        pokud __a(__api("kernel32", "SetFilePointerEx", h, posun_, 0, odkud), 0xffffffff) == 0 pak
+            __api("kernel32", "CloseHandle", h)
+            vrať NIC_
+        konec
+        t = text_misto(kolik)
+        dokud m < kolik
+            pom[0] = 0
+            __api("kernel32", "ReadFile", h, t + 32 + m, kolik - m, pom, 0)
+            n = __a(pom[0], 0xffffffff)
+            pokud n == 0 pak
+                přeruš
+            konec
+            m += n
+        konec
+        __api("kernel32", "CloseHandle", h)
+    jinak
+        pokud c == NIC_ pak
+            p = "/proc/self/exe" + 32
+        konec
+        h = __syscall(2, p, 0, 0, 0, 0, 0)
+        pokud h < 0 pak
+            vrať NIC_
+        konec
+        pokud __syscall(8, h, posun_, odkud, 0, 0, 0) < 0 pak
+            __syscall(3, h, 0, 0, 0, 0, 0)
+            vrať NIC_
+        konec
+        t = text_misto(kolik)
+        dokud m < kolik
+            n = __syscall(0, h, t + 32 + m, kolik - m, 0, 0, 0)
+            pokud n <= 0 pak
+                přeruš
+            konec
+            m += n
+        konec
+        __syscall(3, h, 0, 0, 0, 0, 0)
+    konec
+    pokud m < kolik pak
+        vrať NIC_
+    konec
+    t[2] = pocet_znaku(t + 32, kolik)
+    vrať t
+konec
+
+funkce p_delka_bajtu(t)
+    chci_text(t)
+    vrať t[1] * 2 + 1
+konec
+
+funkce p_docasna_slozka()
+    pokud __WIN pak
+        __api("kernel32", "GetTempPathW", 2000, sirokych)
+        vrať ze_sirokych(sirokych)
+    konec
+    vrať "/tmp/"
+konec
+
 funkce p_zapis_soubor(c, t, pripojit)
     chci_text(t)
     nech p = cesta(c, sirokych)
@@ -3914,6 +4407,13 @@ funkce mensi(a, b)
     vrať b
 konec
 
+funkce vetsi(a, b)
+    pokud a > b pak
+        vrať a
+    konec
+    vrať b
+konec
+
 funkce p_do_chyb(t)
     splachni()
     chci_text(t)
@@ -4105,6 +4605,13 @@ nech ok_kurzor = 0
 nech ok_udalosti = 0
 nech ok_zmena = 0
 nech ok_bmp = 0
+nech ok_cela = 0
+nech ok_hladce = 0
+nech ok_meri = 0
+nech ok_pomalu = 0
+nech ok_misto = __pole(8)
+nech ok_predtim = __pole(8)
+nech ok_ikona = 0
 nech ok_kurzory = __pole(8)
 nech ok_buf = __pole(64)
 nech ok_fonty = __pole(128)
@@ -4138,6 +4645,188 @@ funkce nove_platno(w, h)
     cele_platno()
 konec
 
+funkce na_okno(dc)
+    pokud __WIN pak
+        pokud ok_cela == 1 pak
+            nech x = ok_misto[0]
+            nech y = ok_misto[1]
+            nech w = ok_misto[2]
+            nech h = ok_misto[3]
+            nech cw = x * 2 + w + 1
+            nech ch = y * 2 + h + 1
+            pokud y > 0 pak
+                __api("gdi32", "PatBlt", dc, 0, 0, cw, y, 0x42)
+                __api("gdi32", "PatBlt", dc, 0, y + h, cw, y + 1, 0x42)
+            konec
+            pokud x > 0 pak
+                __api("gdi32", "PatBlt", dc, 0, 0, x, ch, 0x42)
+                __api("gdi32", "PatBlt", dc, x + w, 0, x + 1, ch, 0x42)
+            konec
+            nech m = 3
+            pokud ok_hladce pak
+                m = 4
+            konec
+            __api("gdi32", "SetStretchBltMode", dc, m)
+            __api("gdi32", "SetBrushOrgEx", dc, 0, 0, 0)
+            nech t1 = 0
+            pokud ok_hladce zároveň ok_meri pak
+                __api("kernel32", "QueryPerformanceCounter", ok_misto + 32)
+                t1 = ok_misto[4]
+            konec
+            __api("gdi32", "StretchBlt", dc, x, y, w, h, ok_mem, 0, 0, ok_w, ok_h, 0xcc0020)
+            pokud t1 != 0 pak
+                __api("gdi32", "GdiFlush")
+                __api("kernel32", "QueryPerformanceCounter", ok_misto + 32)
+                __api("kernel32", "QueryPerformanceFrequency", ok_misto + 40)
+                pokud (ok_misto[4] - t1) * 125 > ok_misto[5] pak
+                    ok_pomalu += 1
+                    pokud ok_pomalu > 5 pak
+                        ok_hladce = 0
+                    konec
+                konec
+            konec
+        jinak
+            __api("gdi32", "BitBlt", dc, 0, 0, ok_w, ok_h, ok_mem, 0, 0, 0xcc0020)
+        konec
+    konec
+konec
+
+funkce p_okno_cela(jak, hladce)
+    je_okno()
+    jak = chci_cele(jak)
+    hladce = chci_cele(hladce)
+    pokud __WIN pak
+        pokud jak zároveň ok_cela == 0 pak
+            ok_predtim[0] = __api("user32", "GetWindowLongPtrW", ok_okno, -16)
+            __api("user32", "GetWindowRect", ok_okno, ok_predtim + 8)
+            nech mon = __api("user32", "MonitorFromWindow", ok_okno, 2)
+            nech p = ok_buf + 128
+            __nuluj(p, 6)
+            __d_dej(p, 40)
+            __api("user32", "GetMonitorInfoW", mon, p)
+            nech mx = __sar(__vlevo(__d(p + 4), 32), 32)
+            nech my = __sar(__vlevo(__d(p + 8), 32), 32)
+            nech mw = __a(__d(p + 12) - mx, 0xffffffff)
+            nech mh = __a(__d(p + 16) - my, 0xffffffff)
+            pokud ok_roztahovat pak
+                ok_cela = 2
+            jinak
+                ok_cela = 1
+                nech w = mw
+                nech h = mw * ok_h // ok_w
+                pokud h > mh pak
+                    h = mh
+                    w = mh * ok_w // ok_h
+                konec
+                ok_misto[0] = (mw - w) // 2
+                ok_misto[1] = (mh - h) // 2
+                ok_misto[2] = w
+                ok_misto[3] = h
+                ok_hladce = hladce
+                ok_meri = 0
+                ok_pomalu = 0
+                pokud hladce == 2 pak
+                    ok_hladce = 1
+                    ok_meri = 1
+                    pokud w * h > 2600000 nebo (__a(w, 0xffffffff) == w // ok_w * ok_w zároveň h == h // ok_h * ok_h) pak
+                        ok_hladce = 0
+                    konec
+                konec
+            konec
+            __api("user32", "SetWindowLongPtrW", ok_okno, -16, 0x90000000)
+            __api("user32", "SetWindowPos", ok_okno, 0, mx, my, mw, mh, 0x60)
+        jinak pokud jak == 0 zároveň ok_cela pak
+            ok_cela = 0
+            nech q = ok_predtim + 8
+            nech qx = __sar(__vlevo(__d(q), 32), 32)
+            nech qy = __sar(__vlevo(__d(q + 4), 32), 32)
+            __api("user32", "SetWindowLongPtrW", ok_okno, -16, ok_predtim[0])
+            __api("user32", "SetWindowPos", ok_okno, 0, qx, qy, __a(__d(q + 8) - qx, 0xffffffff), __a(__d(q + 12) - qy, 0xffffffff), 0x60)
+        konec
+        vrať pravdivost(ok_cela)
+    konec
+    vrať NE
+konec
+
+funkce p_nastav_ikonu(t)
+    chci_text(t)
+    ok_ikona = t
+    pokud ok_okno != 0 pak
+        pouzij_ikonu()
+    konec
+    vrať NIC_
+konec
+
+funkce pouzij_ikonu()
+    pokud __WIN zároveň ok_ikona != 0 pak
+        nech p = ok_ikona + 32
+        nech n = ok_ikona[1]
+        pokud n > 30 pak
+            pokud __d(p) == 0x10000 pak
+                nech kolik = __a(__d(p + 4), 0xffff)
+                nech i = 0
+                nech nej = 0
+                nech kde = 0
+                nech delka_ = 0
+                dokud i < kolik zároveň 6 + i * 16 + 16 <= n
+                    nech e = p + 6 + i * 16
+                    pokud __d(e + 8) >= nej zároveň __d(e + 8) + __d(e + 12) <= n pak
+                        nej = __d(e + 8)
+                        delka_ = nej
+                        kde = __d(e + 12)
+                    konec
+                    i += 1
+                konec
+                p += kde
+                n = delka_
+            konec
+            nech velka = __api("user32", "CreateIconFromResourceEx", p, n, 1, 0x30000, 32, 32, 0)
+            nech mala = __api("user32", "CreateIconFromResourceEx", p, n, 1, 0x30000, 16, 16, 0)
+            pokud velka != 0 pak
+                __api("user32", "SendMessageW", ok_okno, 0x80, 1, velka)
+            konec
+            pokud mala != 0 pak
+                __api("user32", "SendMessageW", ok_okno, 0x80, 0, mala)
+            konec
+        konec
+    konec
+konec
+
+funkce p_okno_prekryj(x, y, w, h, barva, kolik)
+    je_okno()
+    x = souradnice(x)
+    y = souradnice(y)
+    nech x2 = x + souradnice(w)
+    nech y2 = y + souradnice(h)
+    barva = chci_cele(barva)
+    nech k = souradnice(kolik)
+    pokud k < 0 pak
+        k = 0
+    konec
+    pokud k > 255 pak
+        k = 255
+    konec
+    k += k // 128
+    x = vetsi(x, oriz_x1)
+    y = vetsi(y, oriz_y1)
+    x2 = mensi(x2, oriz_x2)
+    y2 = mensi(y2, oriz_y2)
+    nech rb = __a(barva, 0xff00ff) * k
+    nech g = __a(barva, 0xff00) * k
+    k = 256 - k
+    dokud y < y2
+        nech p = ok_b + (y * ok_w + x) * 4
+        nech e = p + (x2 - x) * 4
+        dokud p < e
+            nech d = __d(p)
+            __d_dej(p, __nebo(__a(__vpravo(rb + __a(d, 0xff00ff) * k, 8), 0xff00ff), __a(__vpravo(g + __a(d, 0xff00) * k, 8), 0xff00)))
+            p += 4
+        konec
+        y += 1
+    konec
+    vrať NIC_
+konec
+
 funkce cele_platno()
     oriz_x1 = 0
     oriz_y1 = 0
@@ -4169,7 +4858,7 @@ funkce zprava_okna(h, z, w, l)
         konec
         pokud z == 0x0f pak
             nech dc = __api("user32", "BeginPaint", h, ok_buf)
-            __api("gdi32", "BitBlt", dc, 0, 0, ok_w, ok_h, ok_mem, 0, 0, 0xcc0020)
+            na_okno(dc)
             __api("user32", "EndPaint", h, ok_buf)
             vrať 0
         konec
@@ -4198,7 +4887,7 @@ funkce p_okno_nastav(co, h)
         ok_hlidat = h
     jinak pokud co == 3 pak
         pokud h != ok_kurzor pak
-            ok_kurzor = __a(h, 3)
+            ok_kurzor = __a(h, 7)
             pokud __WIN pak
                 __api("user32", "SetCursor", ok_kurzory[ok_kurzor])
             konec
@@ -4327,6 +5016,7 @@ funkce p_okno_otevri(w, h, titulek)
     ok_bmp = 0
     nove_platno(w, h)
     __api("gdi32", "SetBkMode", ok_mem, 1)
+    pouzij_ikonu()
     __api("user32", "SetForegroundWindow", ok_okno)
     vrať ANO
 konec
@@ -4339,6 +5029,7 @@ funkce p_okno_zavri()
     konec
     ok_okno = 0
     ok_b = 0
+    ok_cela = 0
     ok_pismo = 0
     ok_fontu = 0
     vrať NIC_
@@ -4353,7 +5044,7 @@ konec
 funkce p_okno_ukaz()
     je_okno()
     pokud __WIN pak
-        __api("gdi32", "BitBlt", ok_dc, 0, 0, ok_w, ok_h, ok_mem, 0, 0, 0xcc0020)
+        na_okno(ok_dc)
         nech m = pom + 256
         dokud __a(__api("user32", "PeekMessageW", m, 0, 0, 0, 1), 0xffffffff)
             nech z = __d(m + 8)
@@ -4377,6 +5068,10 @@ funkce p_okno_ukaz()
             pokud z >= 0x201 zároveň z <= 0x205 pak
                 nech mx = __sar(__vlevo(m[3], 48), 48)
                 nech my = __sar(__vlevo(m[3], 32), 48)
+                pokud ok_cela == 1 pak
+                    mx = (mx - ok_misto[0]) * ok_w // ok_misto[2]
+                    my = (my - ok_misto[1]) * ok_h // ok_misto[3]
+                konec
                 pokud z == 0x201 nebo z == 0x203 nebo z == 0x204 pak
                     __api("user32", "SetCapture", ok_okno)
                     udalost(3, mx, my, 1 + (z == 0x204))
@@ -4406,7 +5101,7 @@ funkce p_okno_ukaz()
             __api("user32", "GetClientRect", ok_okno, ok_buf)
             nech nw = __d(ok_buf + 8)
             nech nh = __d(ok_buf + 12)
-            pokud nw > 0 zároveň nh > 0 zároveň (nw != ok_w nebo nh != ok_h) pak
+            pokud ok_cela != 1 zároveň nw > 0 zároveň nh > 0 zároveň (nw != ok_w nebo nh != ok_h) pak
                 nove_platno(nw, nh)
             konec
         konec
@@ -4441,6 +5136,10 @@ funkce p_okno_mys()
         __api("user32", "ScreenToClient", ok_okno, pom)
         x = __sar(__vlevo(pom[0], 32), 32)
         y = __sar(pom[0], 32)
+        pokud ok_cela == 1 pak
+            x = (x - ok_misto[0]) * ok_w // ok_misto[2]
+            y = (y - ok_misto[1]) * ok_h // ok_misto[3]
+        konec
     konec
     pridej(s, x * 2 + 1)
     pridej(s, y * 2 + 1)
@@ -4688,8 +5387,13 @@ funkce p_okno_bmp()
     __d_dej(p + 22, -ok_h)
     __d_dej(p + 26, 0x200001)
     __d_dej(p + 34, n)
+    __d_dej(p + 46, 0)
     __d_dej(p + 50, 0)
-    __kopiruj(p + 54, ok_b, n)
+    nech i = 0
+    dokud i < n
+        __d_dej(p + 54 + i, __nebo(__d(ok_b + i), 0xff000000))
+        i += 4
+    konec
     t[2] = pocet_znaku(p, 54 + n)
     vrať t
 konec
@@ -4711,7 +5415,7 @@ funkce p_obrazek_novy(w, h)
     vrať t
 konec
 
-funkce p_obrazek_nacti(c)
+funkce p_obrazek_nacti(c, v_pameti)
     chci_text(c)
     pokud není __WIN pak
         vrať NIC_
@@ -4722,11 +5426,22 @@ funkce p_obrazek_nacti(c)
         __api("gdiplus", "GdiplusStartup", pom + 64, pom, 0)
         gdip = pom[8]
     konec
-    cesta(c, sirokych)
     pom[0] = 0
-    nech r = __a(__api("gdiplus", "GdipCreateBitmapFromFile", sirokych, pom), 0xffffffff)
+    nech r = 0
+    nech proud = 0
+    pokud v_pameti == ANO pak
+        proud = __api("shlwapi", "SHCreateMemStream", c + 32, c[1])
+        pokud proud == 0 pak
+            vrať NIC_
+        konec
+        r = __a(__api("gdiplus", "GdipCreateBitmapFromStream", proud, pom), 0xffffffff)
+    jinak
+        cesta(c, sirokych)
+        r = __a(__api("gdiplus", "GdipCreateBitmapFromFile", sirokych, pom), 0xffffffff)
+    konec
     nech b = pom[0]
     pokud r != 0 nebo b == 0 pak
+        pust_proud(proud)
         vrať NIC_
     konec
     pom[1] = 0
@@ -4751,6 +5466,7 @@ funkce p_obrazek_nacti(c)
         __api("gdiplus", "GdipBitmapUnlockBits", b, pom + 32)
     konec
     __api("gdiplus", "GdipDisposeImage", b)
+    pust_proud(proud)
     pokud r != 0 pak
         vrať NIC_
     konec
@@ -4759,6 +5475,15 @@ funkce p_obrazek_nacti(c)
     pridej(s, h * 2 + 1)
     pridej(s, t)
     vrať s
+konec
+
+funkce pust_proud(proud)
+    pokud __WIN zároveň proud != 0 pak
+        __nuluj(pom, 4)
+        __d_dej(pom, 4)
+        pom[1] = proud
+        __api("ole32", "ReleaseStgMedium", pom)
+    konec
 konec
 
 funkce kontrola_obrazku(t, w, h)
@@ -4811,6 +5536,51 @@ funkce p_obrazek_vyrez(t, tw, th, x, y, w, h)
     vrať v
 konec
 
+funkce obrazek_rovne(data, tw, th, x0, y0, w, h, x1, y1, x2, y2, zrcadlo)
+    nech kx = tw * 65536 // w
+    nech ky = th * 65536 // h
+    dokud y1 < y2
+        nech p = ok_b + (y1 * ok_w + x1) * 4
+        nech e = p + (x2 - x1) * 4
+        nech r = data + __vpravo(((y1 - y0) * 2 + 1) * ky, 17) * tw * 4
+        nech a = ((x1 - x0) * 2 + 1) * kx
+        nech o_kolik = kx * 2
+        dokud p < e
+            nech ox = __vpravo(a, 17)
+            nech mez = __vlevo(ox + 1, 17)
+            pokud zrcadlo pak
+                ox = tw - 1 - ox
+            konec
+            nech b = __d(r + ox * 4)
+            nech k = __vpravo(b, 24)
+            pokud k == 255 pak
+                b = __a(b, 0xffffff)
+                dokud a < mez zároveň p < e
+                    __d_dej(p, b)
+                    p += 4
+                    a += o_kolik
+                konec
+            jinak pokud k == 0 pak
+                dokud a < mez zároveň p < e
+                    p += 4
+                    a += o_kolik
+                konec
+            jinak
+                nech rb = __a(b, 0xff00ff) * k
+                nech g = __a(b, 0xff00) * k
+                nech m = 256 - k
+                dokud a < mez zároveň p < e
+                    nech d = __d(p)
+                    __d_dej(p, __nebo(__a(__vpravo(rb + __a(d, 0xff00ff) * m, 8), 0xff00ff), __a(__vpravo(g + __a(d, 0xff00) * m, 8), 0xff00)))
+                    p += 4
+                    a += o_kolik
+                konec
+            konec
+        konec
+        y1 += 1
+    konec
+konec
+
 funkce p_okno_obrazek(t, tw, th, sx, sy, w, h, uhel_, zrcadlo, kryje)
     je_okno()
     tw = chci_cele(tw)
@@ -4846,18 +5616,10 @@ funkce p_okno_obrazek(t, tw, th, sx, sy, w, h, uhel_, zrcadlo, kryje)
         x2 = x0 + w // 2 + r
         y2 = y0 + h // 2 + r
     konec
-    pokud x1 < 0 pak
-        x1 = 0
-    konec
-    pokud y1 < 0 pak
-        y1 = 0
-    konec
-    pokud x2 > ok_w pak
-        x2 = ok_w
-    konec
-    pokud y2 > ok_h pak
-        y2 = ok_h
-    konec
+    x1 = vetsi(x1, oriz_x1)
+    y1 = vetsi(y1, oriz_y1)
+    x2 = mensi(x2, oriz_x2)
+    y2 = mensi(y2, oriz_y2)
     pokud x1 >= x2 nebo y1 >= y2 pak
         vrať NIC_
     konec
@@ -4867,6 +5629,10 @@ funkce p_okno_obrazek(t, tw, th, sx, sy, w, h, uhel_, zrcadlo, kryje)
             __kopiruj(ok_b + (y1 * ok_w + x1) * 4, data + ((y1 - y0) * tw + x1 - x0) * 4, (x2 - x1) * 4)
             y1 += 1
         konec
+        vrať NIC_
+    konec
+    pokud rovne pak
+        obrazek_rovne(data, tw, th, x0, y0, w, h, x1, y1, x2, y2, zrcadlo)
         vrať NIC_
     konec
     nech kx = tw * 65536 // w

@@ -44,6 +44,10 @@ funkce _barva(b)
     vrať podle_jména(BARVY_OKNA, b, "barvu")
 konec
 
+funkce _na_barvě(b)
+    vrať (b // 65536) * 0.3 + (b // 256 % 256) * 0.59 + (b % 256) * 0.11 > 165 ? 0x202020 : 0xffffff
+konec
+
 třída Okno
     funkce vytvoř(šířka = 800, výška = 600, titulek = "Čeština", roztahovací = nepravda)
         __okno_nastav(1, roztahovací ? 1 : 0)
@@ -54,8 +58,12 @@ třída Okno
         toto.snímek = 0
         toto._příště = čas()
         toto._klávesy = []
+        toto._myš = nic
+        toto._začni_ovládání()
+        toto._začni_kameru()
     konec
     funkce ukaž()
+        toto._dokresli_přechod()
         nech otevřené = __okno_ukaz()
         toto._klávesy = []
         pokud otevřené pak
@@ -78,27 +86,55 @@ třída Okno
         jinak pokud zbývá < -200 pak
             toto._příště = čas()
         konec
+        toto._nový_snímek()
+        toto._nová_kamera()
         vrať otevřené
     konec
     funkce zavři() __okno_zavri() konec
     funkce titulek(t) __okno_titulek(t) konec
     funkce vymaž(barva = "bílá") __okno_obdelnik(0, 0, toto.šířka, toto.výška, _barva(barva)) konec
-    funkce bod(x, y, barva = "černá") __okno_bod(x, y, _barva(barva)) konec
-    funkce barva_bodu(x, y) vrať __okno_cti(x, y) konec
-    funkce obdélník(x, y, šířka, výška, barva = "černá") __okno_obdelnik(x, y, šířka, výška, _barva(barva)) konec
+    funkce bod(x, y, barva = "černá")
+        pokud toto._z == 1 pak
+            __okno_bod(x + toto._dx, y + toto._dy, _barva(barva))
+        jinak
+            toto.obdélník(x, y, 1, 1, barva)
+        konec
+    konec
+    funkce barva_bodu(x, y) vrať __okno_cti(x * toto._z + toto._dx, y * toto._z + toto._dy) konec
+    funkce obdélník(x, y, šířka, výška, barva = "černá")
+        nech z = toto._z
+        pokud z == 1 pak
+            __okno_obdelnik(x + toto._dx, y + toto._dy, šířka, výška, _barva(barva))
+        jinak
+            nech x1 = dolů(x * z + toto._dx)
+            nech y1 = dolů(y * z + toto._dy)
+            __okno_obdelnik(x1, y1, dolů((x + šířka) * z + toto._dx) - x1, dolů((y + výška) * z + toto._dy) - y1, _barva(barva))
+        konec
+    konec
+    funkce průhledný(x, y, šířka, výška, barva = "černá", krytí = 0.5)
+        nech z = toto._z
+        nech x1 = dolů(x * z + toto._dx)
+        nech y1 = dolů(y * z + toto._dy)
+        __okno_prekryj(x1, y1, dolů((x + šířka) * z + toto._dx) - x1, dolů((y + výška) * z + toto._dy) - y1, _barva(barva), krytí * 255)
+    konec
     funkce rámeček(x, y, šířka, výška, barva = "černá", tloušťka = 1)
         nech b = _barva(barva)
-        __okno_obdelnik(x, y, šířka, tloušťka, b)
-        __okno_obdelnik(x, y + výška - tloušťka, šířka, tloušťka, b)
-        __okno_obdelnik(x, y, tloušťka, výška, b)
-        __okno_obdelnik(x + šířka - tloušťka, y, tloušťka, výška, b)
+        toto.obdélník(x, y, šířka, tloušťka, b)
+        toto.obdélník(x, y + výška - tloušťka, šířka, tloušťka, b)
+        toto.obdélník(x, y, tloušťka, výška, b)
+        toto.obdélník(x + šířka - tloušťka, y, tloušťka, výška, b)
     konec
-    funkce kruh(x, y, poloměr, barva = "černá") __okno_kruh(x, y, poloměr, _barva(barva)) konec
-    funkce čára(x1, y1, x2, y2, barva = "černá", tloušťka = 1) __okno_cara(x1, y1, x2, y2, tloušťka, _barva(barva)) konec
-    funkce text(x, y, co, velikost = 20, barva = "černá") __okno_text(x, y, co, velikost, _barva(barva)) konec
+    funkce kruh(x, y, poloměr, barva = "černá") __okno_kruh(x * toto._z + toto._dx, y * toto._z + toto._dy, poloměr * toto._z, _barva(barva)) konec
+    funkce čára(x1, y1, x2, y2, barva = "černá", tloušťka = 1)
+        nech z = toto._z
+        nech dx = toto._dx
+        nech dy = toto._dy
+        __okno_cara(x1 * z + dx, y1 * z + dy, x2 * z + dx, y2 * z + dy, největší(1, tloušťka * z), _barva(barva))
+    konec
+    funkce text(x, y, co, velikost = 20, barva = "černá") __okno_text(x * toto._z + toto._dx, y * toto._z + toto._dy, co, velikost * toto._z, _barva(barva)) konec
     funkce šířka_textu(co, velikost = 20) vrať __okno_sirka_textu(co, velikost) konec
     funkce písmo(jméno_ = "Segoe UI", tučné = nepravda) __okno_pismo(jméno_, tučné ? 700 : 400) konec
-    funkce ořež(x = 0, y = 0, šířka = 0, výška = 0) __okno_orez(x, y, šířka, výška) konec
+    funkce ořež(x = 0, y = 0, šířka = 0, výška = 0) __okno_orez(x * toto._z + toto._dx, y * toto._z + toto._dy, šířka * toto._z, výška * toto._z) konec
     funkce text_na_střed(y, co, velikost = 20, barva = "černá")
         toto.text((toto.šířka - toto.šířka_textu(co, velikost)) / 2, y, co, velikost, barva)
     konec
@@ -110,18 +146,558 @@ třída Okno
         vrať __okno_drzi(podle_jména(_KÓDY, k, "klávesu"))
     konec
     funkce myš()
-        nech m = __okno_mys()
-        vrať {x: m[0], y: m[1], "levé": m[2], "pravé": m[3], "kolečko": m[4]}
+        pokud toto._myš == nic pak
+            nech m = __okno_mys()
+            toto._myš = {x: m[0], y: m[1], "levé": m[2], "pravé": m[3], "kolečko": m[4]}
+        konec
+        vrať toto._myš
     konec
     funkce obrázek(o, x, y, zvětšení = 1, úhel = 0, zrcadlit = nepravda)
-        nech w = o.šířka * zvětšení
-        nech h = o.výška * zvětšení
-        __okno_obrazek(o._body, o.šířka, o.výška, x + w / 2, y + h / 2, w, h, radiány(úhel), zrcadlit, o._kryje)
+        pokud o je Animace pak
+            o = o.obrázek()
+        konec
+        nech z = toto._z
+        pokud z == 1 pak
+            nech w = o.šířka * zvětšení
+            nech h = o.výška * zvětšení
+            __okno_obrazek(o._body, o.šířka, o.výška, x + w / 2 + toto._dx, y + h / 2 + toto._dy, w, h, radiány(úhel), zrcadlit, o._kryje)
+            vrať
+        konec
+        nech x1 = dolů(x * z + toto._dx)
+        nech y1 = dolů(y * z + toto._dy)
+        nech w = dolů((x + o.šířka * zvětšení) * z + toto._dx) - x1
+        nech h = dolů((y + o.výška * zvětšení) * z + toto._dy) - y1
+        __okno_obrazek(o._body, o.šířka, o.výška, x1 + w / 2, y1 + h / 2, w, h, radiány(úhel), zrcadlit, o._kryje)
     konec
     funkce obrázek_na(o, x, y, zvětšení = 1, úhel = 0, zrcadlit = nepravda)
-        __okno_obrazek(o._body, o.šířka, o.výška, x, y, o.šířka * zvětšení, o.výška * zvětšení, radiány(úhel), zrcadlit, o._kryje)
+        pokud o je Animace pak
+            o = o.obrázek()
+        konec
+        nech z = toto._z
+        __okno_obrazek(o._body, o.šířka, o.výška, x * z + toto._dx, y * z + toto._dy, o.šířka * zvětšení * z, o.výška * zvětšení * z, radiány(úhel), zrcadlit, o._kryje)
     konec
     funkce ulož_obrázek(cesta) zapiš_soubor(cesta, __okno_bmp()) konec
+
+    funkce zaoblený(x, y, šířka, výška, poloměr = 8, barva = "černá")
+        x = dolů(x)
+        y = dolů(y)
+        šířka = dolů(šířka)
+        výška = dolů(výška)
+        nech r = dolů(nejmenší(poloměr, (šířka - 1) / 2, (výška - 1) / 2))
+        nech b = _barva(barva)
+        pro každý ky v [y + r, y + výška - r - 1]
+            toto.kruh(x + r, ky, r, b)
+            toto.kruh(x + šířka - r - 1, ky, r, b)
+        konec
+        toto.obdélník(x + r, y, šířka - 2 * r, výška, b)
+        toto.obdélník(x, y + r, šířka, výška - 2 * r, b)
+    konec
+
+    funkce celá_obrazovka(zapnout = nic, hladce = nic)
+        zapnout = zapnout == nic ? není toto.na_celou : zapnout
+        toto.na_celou = __okno_cela(zapnout ? 1 : 0, hladce == nic ? 2 : (hladce ? 1 : 0))
+        toto._příště = čas()
+    konec
+    funkce schovej_myš(ano = pravda)
+        toto._bez_šipky = ano
+    konec
+
+    funkce _začni_kameru()
+        toto.na_celou = nepravda
+        toto._bez_šipky = nepravda
+        toto._z = 1
+        toto._dx = 0
+        toto._dy = 0
+        toto._kx = nic
+        toto._ky = nic
+        toto._otřes = [0, 0, 1]
+        toto._ox = 0
+        toto._oy = 0
+        toto._předěl = nic
+    konec
+    funkce _nová_kamera()
+        nech t = toto._otřes
+        nech zbývá = t[1] - čas()
+        nech s = zbývá > 0 ? t[0] * zbývá / t[2] : 0
+        toto._ox = s == 0 ? 0 : dolů(náhodně(-100, 100) / 100 * s + 0.5)
+        toto._oy = s == 0 ? 0 : dolů(náhodně(-100, 100) / 100 * s + 0.5)
+        toto._z = 1
+        toto._dx = toto._ox
+        toto._dy = toto._oy
+    konec
+    funkce kamera(x, y, zvětšení = 1)
+        ověř(zvětšení > 0, "zvětšení kamery musí být větší než 0")
+        toto._z = zvětšení
+        toto._dx = dolů(toto.šířka / 2 - x * zvětšení + 0.5) + toto._ox
+        toto._dy = dolů(toto.výška / 2 - y * zvětšení + 0.5) + toto._oy
+    konec
+    funkce sleduj(x, y, plynulost = 0.1, zvětšení = 1, meze = nic)
+        pokud toto._kx == nic pak
+            toto._kx = x
+            toto._ky = y
+        konec
+        toto._kx += (x - toto._kx) * plynulost
+        toto._ky += (y - toto._ky) * plynulost
+        pokud meze != nic pak
+            toto._kx = _uvnitř(toto._kx, meze[0], meze[2], toto.šířka / zvětšení)
+            toto._ky = _uvnitř(toto._ky, meze[1], meze[3], toto.výška / zvětšení)
+        konec
+        toto.kamera(toto._kx, toto._ky, zvětšení)
+    konec
+    funkce skoč_kamerou()
+        toto._kx = nic
+    konec
+    funkce bez_kamery()
+        toto._z = 1
+        toto._dx = 0
+        toto._dy = 0
+    konec
+    funkce zatřes(síla = 10, trvání = 0.4)
+        toto._otřes = [síla, čas() + trvání, trvání]
+    konec
+    funkce myš_ve_světě()
+        nech m = kopie(toto.myš())
+        m.x = (m.x - toto._dx) / toto._z
+        m.y = (m.y - toto._dy) / toto._z
+        vrať m
+    konec
+    funkce vidí(x, y, šířka = 1, výška = 1)
+        nech z = toto._z
+        vrať (x + šířka) * z + toto._dx >= 0 zároveň x * z + toto._dx < toto.šířka zároveň (y + výška) * z + toto._dy >= 0 zároveň y * z + toto._dy < toto.výška
+    konec
+
+    funkce přechod(co = nic, trvání = 0.8, druh_ = "zatmění", barva = "černá")
+        pokud toto._předěl != nic pak
+            vrať
+        konec
+        podle_jména({"zatmění": 1, "kruh": 1, "opona": 1, "dlaždice": 1}, druh_, "přechod")
+        toto._předěl = {co: co, začal: čas(), trvá: největší(0.05, trvání), druh: bez_háčků(malá(druh_)), barva: _barva(barva)}
+    konec
+    funkce přechází() vrať toto._předěl != nic konec
+    funkce _dokresli_přechod()
+        nech p = toto._předěl
+        pokud p == nic pak
+            vrať
+        konec
+        nech t = (čas() - p.začal) / p.trvá
+        pokud t >= 1 pak
+            toto._předěl = nic
+            vrať
+        konec
+        nech k = t < 0.5 ? t * 2 : 2 - t * 2
+        toto.bez_kamery()
+        toto._zakryj(p, t >= 0.5 zároveň p.co != nic ? 1 : _průběh(k, "plynule"))
+        pokud t >= 0.5 zároveň p.co != nic pak
+            nech co = p.co
+            p.co = nic
+            p.začal = čas() - p.trvá / 2
+            co()
+        konec
+    konec
+    funkce _zakryj(p, k)
+        nech w = toto.šířka
+        nech h = toto.výška
+        nech b = p.barva
+        pokud p.druh == "zatmeni" pak
+            __okno_prekryj(0, 0, w, h, b, k * 255)
+        jinak pokud p.druh == "opona" pak
+            toto.obdélník(0, 0, w / 2 * k + 1, h, b)
+            toto.obdélník(w - w / 2 * k - 1, 0, w / 2 * k + 2, h, b)
+        jinak pokud p.druh == "kruh" pak
+            nech r = odmocnina(w * w + h * h) / 2 * (1 - k)
+            pro y od 0 do h - 1
+                nech dy = y - h / 2
+                nech půl = absolutní(dy) < r ? odmocnina(r * r - dy * dy) : 0
+                __okno_obdelnik(0, y, w / 2 - půl, 1, b)
+                __okno_obdelnik(w / 2 + půl, y, w / 2 - půl + 1, 1, b)
+            konec
+        jinak
+            nech n = 10
+            nech a = nahoru(největší(w, h) / n)
+            pro ř od 0 do n - 1
+                pro s od 0 do n - 1
+                    nech j = omez(k * 2 - (ř + s) / (2 * n - 2), 0, 1) * a / 2
+                    pokud j > 0 pak
+                        toto.obdélník((s + 0.5) * a - j, (ř + 0.5) * a - j, 2 * j + 1, 2 * j + 1, b)
+                    konec
+                konec
+            konec
+        konec
+    konec
+
+    funkce _začni_ovládání()
+        toto.barva_ovládání = "modrá"
+        toto._držený = nic
+        toto._píše_se = nic
+        toto._kde = 0
+        toto._od = 0
+        toto._posun = 0
+        toto._políčka = []
+        toto._přeskoč = 0
+        toto._události = nic
+        toto._půlka = 0
+        toto._bylo = nepravda
+        toto._stiskl = nepravda
+        toto._pustil = nepravda
+        toto._ukazatel = 0
+        toto._ukazatel_teď = 0
+    konec
+    funkce _nový_snímek()
+        toto._myš = nic
+        nech levé = toto.myš()["levé"]
+        toto._stiskl = levé zároveň není toto._bylo
+        toto._pustil = toto._bylo zároveň není levé
+        toto._bylo = levé
+        pokud není levé zároveň není toto._pustil pak
+            toto._držený = nic
+        konec
+        pokud toto._stiskl pak
+            toto._píše_se = nic
+        konec
+        pokud toto._události != nic pak
+            toto._události = __okno_udalosti()
+            pokud toto._píše_se != nic zároveň délka(toto._políčka) > 0 zároveň toto._přeskoč != 0 pak
+                nech i = 0
+                pro každý j, p v toto._políčka
+                    pokud p == toto._píše_se pak
+                        i = j
+                    konec
+                konec
+                toto._píše_se = toto._políčka[(i + toto._přeskoč + délka(toto._políčka)) % délka(toto._políčka)]
+                toto._od = 0
+                toto._kde = 1000000
+                toto._posun = 0
+            konec
+        konec
+        toto._přeskoč = 0
+        toto._políčka = []
+        pokud toto._bez_šipky pak
+            toto._ukazatel = 4
+        konec
+        pokud toto._ukazatel != toto._ukazatel_teď pak
+            toto._ukazatel_teď = toto._ukazatel
+            __okno_nastav(3, toto._ukazatel)
+        konec
+        toto._ukazatel = 0
+    konec
+    funkce _nad(x, y, šířka, výška)
+        nech m = toto._dx == 0 zároveň toto._dy == 0 zároveň toto._z == 1 ? toto.myš() : toto.myš_ve_světě()
+        vrať m.x >= x zároveň m.y >= y zároveň m.x < x + šířka zároveň m.y < y + výška
+    konec
+    funkce _prvek(jm, x, y, šířka, výška, ukazatel = 2)
+        nech nad = toto._nad(x, y, šířka, výška)
+        pokud toto._stiskl zároveň nad pak
+            toto._držený = jm
+        konec
+        pokud nad zároveň (toto._držený == nic nebo toto._držený == jm) pak
+            toto._ukazatel = ukazatel
+        konec
+        nech drží_ = toto._držený == jm
+        vrať [nad, drží_, drží_ zároveň toto._pustil zároveň nad]
+    konec
+
+    funkce tlačítko(x, y, šířka, výška, popis, barva = nic)
+        nech p = toto._prvek($"t{x},{y}", x, y, šířka, výška)
+        nech b = _barva(barva == nic ? toto.barva_ovládání : barva)
+        nech písmo_ = _na_barvě(b)
+        pokud p[1] zároveň p[0] pak
+            b = míchej(b, 0, 0.2)
+        jinak pokud p[0] zároveň toto._držený == nic pak
+            b = míchej(b, 0xffffff, 0.18)
+        konec
+        toto.zaoblený(x, y, šířka, výška, 8, b)
+        nech v = dolů(omez(výška * 0.55, 10, 24))
+        dokud v > 10 zároveň toto.šířka_textu(popis, v) > šířka - 8
+            v -= 1
+        konec
+        toto.text(x + (šířka - toto.šířka_textu(popis, v)) / 2, y + (výška - v) / 2, popis, v, písmo_)
+        vrať p[2]
+    konec
+
+    funkce políčko(x, y, šířka, obsah, nápověda = "", výška = 38, heslo = nepravda)
+        obsah = text(obsah)
+        pokud toto._události == nic pak
+            __okno_nastav(5, 1)
+            toto._události = []
+        konec
+        nech jm = $"p{x},{y}"
+        přidej(toto._políčka, jm)
+        nech p = toto._prvek(jm, x, y, šířka, výška, 1)
+        nech v = dolů(omez(výška * 0.55, 10, 24))
+        nech vidět = t => heslo ? zopakuj("•", délka(t)) : t
+        nech vnitřek = šířka - 20
+        pokud toto._stiskl zároveň p[0] pak
+            toto._píše_se = jm
+            toto._posun = 0
+        konec
+        nech píše = toto._píše_se == jm
+        pokud píše pak
+            toto._kde = omez(toto._kde, 0, délka(obsah))
+            toto._od = omez(toto._od, 0, délka(obsah))
+            pokud p[1] pak
+                nech mx = toto.myš_ve_světě().x - x - 10 + toto._posun
+                nech i = 0
+                dokud i < délka(obsah) zároveň toto.šířka_textu(vidět(obsah[:i + 1]), v) - toto.šířka_textu(vidět(obsah[i]), v) / 2 < mx
+                    i += 1
+                konec
+                toto._kde = i
+                pokud toto._stiskl pak
+                    toto._od = i
+                konec
+            konec
+            obsah = toto._piš_do(obsah, heslo)
+            nech kx = toto.šířka_textu(vidět(obsah[:toto._kde]), v)
+            toto._posun = omez(toto._posun, kx - vnitřek + 2, kx)
+        konec
+        nech rám = píše ? _barva(toto.barva_ovládání) : (p[0] ? 0x909090 : 0xb8b8b8)
+        toto.zaoblený(x, y, šířka, výška, 7, rám)
+        nech t = píše ? 2 : 1
+        toto.zaoblený(x + t, y + t, šířka - 2 * t, výška - 2 * t, 6, "bílá")
+        toto.ořež(x + 9, y + 2, vnitřek + 2, výška - 4)
+        nech ty = y + (výška - v) / 2
+        nech tx = x + 10 - (píše ? toto._posun : 0)
+        pokud obsah == "" pak
+            toto.text(tx, ty, nápověda, v, 0x767676)
+        konec
+        pokud píše zároveň toto._od != toto._kde pak
+            nech a = toto.šířka_textu(vidět(obsah[:nejmenší(toto._od, toto._kde)]), v)
+            nech b = toto.šířka_textu(vidět(obsah[:největší(toto._od, toto._kde)]), v)
+            toto.obdélník(tx + a, ty - 2, b - a, v + 4, míchej(toto.barva_ovládání, 0xffffff, 0.65))
+        konec
+        toto.text(tx, ty, vidět(obsah), v, 0x202020)
+        pokud píše zároveň toto.snímek // 30 % 2 == 0 pak
+            toto.obdélník(tx + toto.šířka_textu(vidět(obsah[:toto._kde]), v), ty - 1, 2, v + 2, 0x202020)
+        konec
+        toto.ořež()
+        vrať obsah
+    konec
+    funkce _piš_do(t, heslo)
+        pro každý u v toto._události
+            nech a = nejmenší(toto._od, toto._kde)
+            nech b = největší(toto._od, toto._kde)
+            nech nový = nic
+            pokud u[0] == 2 pak
+                nech k = u[1]
+                pokud k >= 0xd800 zároveň k < 0xdc00 pak
+                    toto._půlka = k
+                    pokračuj
+                konec
+                pokud k >= 0xdc00 zároveň k < 0xe000 pak
+                    pokud toto._půlka == 0 pak
+                        pokračuj
+                    konec
+                    k = 0x10000 + (toto._půlka - 0xd800) * 1024 + k - 0xdc00
+                    toto._půlka = 0
+                konec
+                pokud k >= 32 zároveň k != 127 pak
+                    nový = znak(k)
+                konec
+            jinak pokud u[0] == 1 pak
+                nech k = u[1]
+                nech ctrl = u[2] % 2 == 1 zároveň u[2] < 4
+                nech shift = u[2] // 2 % 2 == 1
+                nech kam = nic
+                pokud k == 9 pak
+                    toto._přeskoč = shift ? -1 : 1
+                jinak pokud k == 37 pak
+                    kam = a != b zároveň není shift ? a : největší(0, toto._kde - 1)
+                jinak pokud k == 39 pak
+                    kam = a != b zároveň není shift ? b : nejmenší(délka(t), toto._kde + 1)
+                jinak pokud k == 36 pak
+                    kam = 0
+                jinak pokud k == 35 pak
+                    kam = délka(t)
+                jinak pokud k == 8 nebo k == 46 pak
+                    pokud a == b pak
+                        a = k == 8 ? největší(0, a - 1) : a
+                        b = k == 8 ? b : nejmenší(délka(t), b + 1)
+                    konec
+                    nový = ""
+                jinak pokud ctrl zároveň k == 65 pak
+                    toto._od = 0
+                    toto._kde = délka(t)
+                jinak pokud ctrl zároveň (k == 67 nebo k == 88) zároveň a != b zároveň není heslo pak
+                    do_schránky(t[a:b])
+                    nový = k == 88 ? "" : nic
+                jinak pokud ctrl zároveň k == 86 pak
+                    nech s = schránka()
+                    nový = s == nic ? nic : nahraď(nahraď(s, "\r", ""), "\n", " ")
+                konec
+                pokud kam != nic pak
+                    toto._kde = kam
+                    toto._od = shift ? toto._od : kam
+                konec
+            konec
+            pokud nový != nic pak
+                t = (t[:a] + nový + t[b:])[:900]
+                toto._kde = nejmenší(a + délka(nový), délka(t))
+                toto._od = toto._kde
+            konec
+        konec
+        vrať t
+    konec
+
+    funkce posuvník(x, y, šířka, hodnota, nejméně = 0, nejvíce = 100, krok_ = nic)
+        nech rozsah_ = nejvíce - nejméně
+        ověř(rozsah_ > 0, "posuvník musí mít nejvíc větší než nejmíň")
+        krok_ = krok_ == nic ? (rozsah_ <= 1 ? rozsah_ / 100 : 1) : krok_
+        nech p = toto._prvek($"s{x},{y}", x, y, šířka, 24)
+        nech nový = hodnota
+        pokud p[1] pak
+            nový = nejméně + (toto.myš_ve_světě().x - x - 11) / (šířka - 22) * rozsah_
+        jinak pokud p[0] zároveň toto.myš()["kolečko"] != 0 pak
+            nový = hodnota + toto.myš()["kolečko"] * největší(krok_, rozsah_ / 50)
+        konec
+        pokud nový != hodnota pak
+            hodnota = nejméně + dolů((nový - nejméně) / krok_ + 0.5) * krok_
+            pokud krok_ != dolů(krok_) pak
+                hodnota = zaokrouhli(hodnota, 6)
+            konec
+        konec
+        hodnota = omez(hodnota, nejméně, nejvíce)
+        nech b = _barva(toto.barva_ovládání)
+        nech kx = x + 11 + (šířka - 22) * (hodnota - nejméně) / rozsah_
+        toto.zaoblený(x, y + 9, šířka, 6, 3, 0xc4c4c4)
+        toto.zaoblený(x, y + 9, kx - x + 3, 6, 3, b)
+        toto.kruh(kx, y + 12, 11, p[0] nebo p[1] ? míchej(b, 0, 0.15) : b)
+        toto.kruh(kx, y + 12, 5, "bílá")
+        vrať hodnota
+    konec
+
+    funkce zaškrtávátko(x, y, popis, hodnota, barva = "černá", velikost = 20)
+        nech p = toto._prvek($"z{x},{y}", x, y, 34 + toto.šířka_textu(popis, velikost), 24)
+        pokud p[2] pak
+            hodnota = není hodnota
+        konec
+        pokud hodnota pak
+            toto.zaoblený(x, y, 24, 24, 5, toto.barva_ovládání)
+            toto.čára(x + 6, y + 12, x + 10, y + 16, "bílá", 3)
+            toto.čára(x + 10, y + 16, x + 18, y + 8, "bílá", 3)
+        jinak
+            toto.zaoblený(x, y, 24, 24, 5, p[0] ? 0x707070 : 0x909090)
+            toto.zaoblený(x + 2, y + 2, 20, 20, 4, "bílá")
+        konec
+        toto.text(x + 34, y + 12 - velikost / 2, popis, velikost, barva)
+        vrať hodnota
+    konec
+
+    funkce výběr(x, y, možnosti, vybraná, barva = "černá", velikost = 20)
+        nech řádek_ = největší(32, velikost + 10)
+        pro každý i, co v možnosti
+            nech ry = y + i * řádek_
+            nech p = toto._prvek($"v{x},{y},{i}", x, ry, 34 + toto.šířka_textu(co, velikost), 24)
+            pokud p[2] pak
+                vybraná = co
+            konec
+            nech je_to = vybraná == co
+            toto.kruh(x + 12, ry + 12, 12, je_to ? toto.barva_ovládání : (p[0] ? 0x707070 : 0x909090))
+            toto.kruh(x + 12, ry + 12, je_to ? 5 : 10, "bílá")
+            toto.text(x + 34, ry + 12 - velikost / 2, co, velikost, barva)
+        konec
+        vrať vybraná
+    konec
+konec
+
+funkce _uvnitř(k, začátek, délka_, vidět)
+    vrať délka_ <= vidět ? začátek + délka_ / 2 : omez(k, začátek + vidět / 2, začátek + délka_ - vidět / 2)
+konec
+
+funkce _průběh(t, jak)
+    vyber jak
+        případ "rovně"
+            vrať t
+        případ "plynule"
+            vrať t * t * (3 - 2 * t)
+        případ "zrychli"
+            vrať t * t
+        případ "zpomal"
+            vrať 1 - (1 - t) * (1 - t)
+        případ "pruž"
+            nech u = t - 1
+            vrať 1 + u * u * (2.7 * u + 1.7)
+        případ "skákej"
+            pro každý s v [[0.3636, 0, 0], [0.7273, 0.5455, 0.75], [0.9091, 0.8182, 0.9375], [2, 0.9545, 0.984375]]
+                pokud t < s[0] pak
+                    vrať 7.5625 * (t - s[1]) ^ 2 + s[2]
+                konec
+            konec
+    konec
+    vrať t
+konec
+
+nech _PRŮBĚHY = {"rovně": "rovně", "plynule": "plynule", "zrychli": "zrychli", "zpomal": "zpomal", "pruž": "pruž", "skákej": "skákej"}
+
+třída Plynule
+    funkce vytvoř(z_, na, trvání = 1, jak = "plynule", zpoždění = 0)
+        toto.z_ = z_
+        toto.na = na
+        toto.trvání = největší(0.0001, trvání)
+        toto.jak = podle_jména(_PRŮBĚHY, jak, "průběh")
+        toto.začátek = čas() + zpoždění
+    konec
+    funkce _kde() vrať omez((čas() - toto.začátek) / toto.trvání, 0, 1) konec
+    funkce teď()
+        nech t = _průběh(toto._kde(), toto.jak)
+        pokud toto._kde() >= 1 pak
+            t = 1
+        konec
+        pokud druh(toto.z_) == "text" pak
+            vrať míchej(toto.z_, toto.na, omez(t, 0, 1))
+        konec
+        pokud druh(toto.z_) == "seznam" pak
+            nech v = []
+            pro každý i, a v toto.z_
+                přidej(v, a + (toto.na[i] - a) * t)
+            konec
+            vrať v
+        konec
+        vrať toto.z_ + (toto.na - toto.z_) * t
+    konec
+    funkce hotovo() vrať toto._kde() >= 1 konec
+    funkce znovu() toto.začátek = čas() konec
+    funkce změň(na, trvání = nic)
+        toto.z_ = toto.teď()
+        toto.na = na
+        toto.trvání = trvání == nic ? toto.trvání : největší(0.0001, trvání)
+        toto.začátek = čas()
+    konec
+konec
+
+třída Animace
+    funkce vytvoř(arch, šířka, výška = nic, rychlost = 10, která = nic, dokola = pravda)
+        toto.obrázky = []
+        pokud druh(arch) == "seznam" pak
+            toto.obrázky = arch
+            toto.rychlost = šířka
+            toto.dokola = výška == nic ? pravda : výška
+        jinak
+            arch = druh(arch) == "text" ? Obrázek(arch) : arch
+            nech sl = arch.šířka // šířka
+            nech řad = arch.výška // výška
+            ověř(sl > 0 zároveň řad > 0, "políčko animace je větší než celý obrázek")
+            pokud která == nic pak
+                která = rozsah(0, sl * řad - 1)
+            konec
+            pro každý i v která
+                ověř(i >= 0 zároveň i < sl * řad, $"políčko {i} v obrázku není, má jich {sl * řad} a počítají se od 0")
+                přidej(toto.obrázky, arch.výřez(i % sl * šířka, i // sl * výška, šířka, výška))
+            konec
+            toto.rychlost = rychlost
+            toto.dokola = dokola
+        konec
+        ověř(délka(toto.obrázky) > 0, "animace nemá žádný obrázek")
+        toto.šířka = toto.obrázky[0].šířka
+        toto.výška = toto.obrázky[0].výška
+        toto.začátek = čas()
+    konec
+    funkce _pořadí() vrať dolů((čas() - toto.začátek) * toto.rychlost + 0.000001) konec
+    funkce obrázek()
+        nech n = délka(toto.obrázky)
+        nech i = toto._pořadí()
+        vrať toto.obrázky[toto.dokola ? i % n : nejmenší(i, n - 1)]
+    konec
+    funkce znovu() toto.začátek = čas() konec
+    funkce skončila() vrať není toto.dokola zároveň toto._pořadí() >= délka(toto.obrázky) konec
 konec
 
 třída Obrázek
@@ -129,7 +705,8 @@ třída Obrázek
         pokud cesta == nic pak
             vrať
         konec
-        nech o = __obrazek_nacti(vedle_programu(cesta))
+        nech uvnitř = přibalený_soubor(cesta)
+        nech o = uvnitř == nic ? __obrazek_nacti(vedle_programu(cesta), nepravda) : __obrazek_nacti(uvnitř, pravda)
         ověř(o != nic, "obrázek '" + cesta + "' nejde načíst")
         toto._nastav(o[0], o[1], o[2])
     konec
@@ -168,10 +745,23 @@ konec
 
 nech _zvuků = 0
 
+funkce _rozbal(cesta, obsah)
+    nech holé = ""
+    pro každý z v bez_háčků(malá(cesta))
+        holé += je_písmeno(z) nebo je_číslice(z) nebo z == "." ? z : "-"
+    konec
+    nech kam = __docasna_slozka() + $"cestina-{bajtů(obsah)}-{holé}"
+    pokud __existuje(kam) != 1 nebo __cti_soubor(kam) != obsah pak
+        __zapis_soubor(kam, obsah, nepravda)
+    konec
+    vrať kam
+konec
+
 třída Zvuk
     funkce vytvoř(cesta)
         nech zadaná = cesta
-        cesta = vedle_programu(cesta)
+        nech uvnitř = přibalený_soubor(cesta)
+        cesta = uvnitř == nic ? vedle_programu(cesta) : _rozbal(cesta, uvnitř)
         ověř(existuje(cesta), "zvuk '" + zadaná + "' neexistuje")
         toto.cesta = cesta
         toto._kopie = []

@@ -41,6 +41,32 @@ konec
 třída Neúplný je Chyba
 konec
 
+nech zmíněné = []
+nech ikona_programu = nic
+nech PŘÍPONY = [".png", ".jpg", ".jpeg", ".gif", ".bmp", ".wav", ".mp3"]
+
+funkce _zmínka(t)
+    nech i = délka(lt) - 1
+    dokud i > 0 zároveň (lt[i][0] == T_TEXT nebo lt[i][1] == ",")
+        i -= 1
+    konec
+    nech čeho = ""
+    pokud i > 0 pak
+        pokud lt[i][1] == "(" zároveň lt[i - 1][0] == T_JMÉNO pak
+            čeho = norma(lt[i - 1][1])
+        konec
+    konec
+    pokud čeho == "ikona" pak
+        ikona_programu = t
+    jinak pokud čeho == "pribal" pak
+        přidej(zmíněné, [t, 1])
+    jinak pokud čeho == "obrazek" nebo čeho == "zvuk" pak
+        přidej(zmíněné, [t, 2])
+    jinak pokud některý(PŘÍPONY, p => končí(malá(t), p)) pak
+        přidej(zmíněné, [t, 0])
+    konec
+konec
+
 funkce potíž(ř, zpráva)
     nech e = Chyba(zpráva)
     e.řádek = ř
@@ -287,6 +313,7 @@ funkce _text(slep)
         _dej(T_SLEP, "text", "text", nic)
         lt[-1][5] = části
     jinak
+        _zmínka(t)
         _dej(T_TEXT, t, t, t)
     konec
 konec
@@ -423,7 +450,27 @@ funkce selhání(čekal)
     pokud pd == T_KONEC pak
         neúplné(ř_teď(), "program skončil předčasně, chybí " + čekal)
     konec
-    potíž(ř_teď(), "čekal jsem " + čekal + ", ale je tu " + (pd == T_ŘÁDEK ? "konec řádku" : "'" + pt[pi][2] + "'"))
+    potíž(ř_teď(), "čekal jsem " + čekal + ", ale je tu " + (pd == T_ŘÁDEK ? "konec řádku" : "'" + pt[pi][2] + "'") + _překlep())
+konec
+
+funkce _překlep()
+    nech první_ = pi
+    dokud první_ > 0 zároveň pt[první_ - 1][0] != T_ŘÁDEK
+        první_ -= 1
+    konec
+    nech kde = [pi, první_]
+    pro i od pi - 1 do první_ + 1 krok -1
+        přidej(kde, i)
+    konec
+    pro každý i v kde
+        pokud pt[i][0] == T_JMÉNO pak
+            nech n = nejbližší(pt[i][2], KLÍČOVÁ_SLOVA)
+            pokud n != nic pak
+                vrať $" (nemyslel jsi '{n}' místo '{pt[i][2]}'?)"
+            konec
+        konec
+    konec
+    vrať ""
 konec
 
 funkce chci(s)
@@ -495,11 +542,52 @@ funkce jména()
     vrať v
 konec
 
+nech TYPY = {cele: "celé", desetinne: "desetinné", cislo: "číslo", text: "text", seznam: "seznam",
+    slovnik: "slovník", pravdivost: "pravdivost", objekt: "objekt"}
+
+funkce typ_()
+    nech v = nic
+    pokud vezmi("funkce") pak
+        v = "funkce"
+    jinak
+        pokud pd != T_JMÉNO pak
+            selhání("typ, třeba číslo, celé, desetinné, text, seznam, slovník nebo jméno třídy")
+        konec
+        v = získej(TYPY, norma(ps), "@" + ps)
+        _na(pi + 1)
+    konec
+    pokud vezmi("?") pak
+        v += "?"
+    konec
+    vrať v
+konec
+
 funkce _p_nech(u, k)
     u[0] = "nech"
     u[6] = k
-    u[4] = jména()
-    pokud není k zároveň délka(u[4]) == 1 zároveň konec_příkazu() pak
+    u[4] = []
+    nech typy = []
+    nech typů = 0
+    dokud pravda
+        přidej(u[4], jméno_())
+        pokud vezmi(":") pak
+            přidej(typy, typ_())
+            typů += 1
+        jinak
+            přidej(typy, nic)
+        konec
+        pokud není vezmi(",") pak
+            přeruš
+        konec
+    konec
+    pokud typů > 0 pak
+        u[7] = typy
+        pokud délka(typy) == 1 zároveň typy[0][-1] == "?" zároveň není k zároveň konec_příkazu() pak
+            u[3] = [U_hodnota(u[1], nic)]
+            vrať u
+        konec
+    konec
+    pokud typů == 0 zároveň není k zároveň délka(u[4]) == 1 zároveň konec_příkazu() pak
         u[3] = [U_hodnota(u[1], nic)]
         vrať u
     konec
@@ -703,7 +791,10 @@ funkce parametry()
             konec
         konec
         nech zbytek = vezmi("...")
-        nech q = [jméno_(), nic, zbytek]
+        nech q = [jméno_(), nic, zbytek, nic]
+        pokud není zbytek zároveň vezmi(":") pak
+            q[3] = typ_()
+        konec
         pokud není zbytek zároveň vezmi("=") pak
             q[1] = výraz()
         jinak pokud není zbytek zároveň délka(v) > 0 zároveň v[-1][1] != nic pak
@@ -720,8 +811,11 @@ funkce funkce_do(ř, jm, metoda)
     chci("(")
     f[5] = parametry()
     pokud metoda pak
-        vlož_na(f[5], 0, ["toto", nic, nepravda])
+        vlož_na(f[5], 0, ["toto", nic, nepravda, nic])
         f[6] = pravda
+    konec
+    pokud vezmi(":") pak
+        f[7] = typ_()
     konec
     nech stará = p_smyček
     p_smyček = 0
@@ -737,6 +831,12 @@ funkce kanon(jm)
     nech n = norma(jm)
     vrať n v SPECIÁLNÍ ? n : jm
 konec
+
+funkce přetížení() vrať [přetěžuje, vlastní_rovnost] konec
+funkce obnov_přetížení(v) přetěžuje, vlastní_rovnost = v konec
+
+nech vlastní_rovnost = nepravda
+nech přetěžuje = nepravda
 
 funkce _p_trida(u)
     u[0] = "trida"
@@ -769,6 +869,12 @@ funkce _p_trida(u)
         nech ř = ř_teď()
         pokud vezmi("funkce") pak
             nech jm = kanon(jméno_())
+            pokud jm v ["plus", "minus", "krat", "deleno", "na_text"] pak
+                přetěžuje = pravda
+            konec
+            pokud jm v ["rovna_se", "mensi_nez", "na_text"] pak
+                vlastní_rovnost = pravda
+            konec
             přidej(u[3], U("fdecl", ř, jm, [funkce_do(ř, jm, pravda)]))
         jinak pokud vezmi("nech") nebo vezmi("konst") pak
             nech jm = jméno_()
@@ -805,7 +911,7 @@ funkce lambda()
         pokud d[0] != T_ZNAK nebo d[1] != "=>" pak
             vrať nic
         konec
-        par = [[jméno_(), nic, nepravda]]
+        par = [[jméno_(), nic, nepravda, nic]]
     jinak
         nech hl = 0
         nech j = pi

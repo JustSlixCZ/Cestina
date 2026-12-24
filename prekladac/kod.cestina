@@ -12,6 +12,7 @@ nech K_opravy = []
 nech D_opravy = []
 nech štítky = []
 nech bss = 0
+nech vložené_řádky = []
 nech řádkové = []
 nech texty = {}
 nech čísla_d = {}
@@ -118,10 +119,49 @@ funkce skoč_když(h, š) eo(h, O_KÓD, š) konec
 funkce poznač_řádek(ř)
     pokud soubor_č >= 0 pak
         přidej(řádkové, [délka(K), ř + soubor_č * 16777216])
+        pro i od délka(vložené_řádky) - 1 do 0 krok -1
+            přidej(řádkové, [délka(K), vložené_řádky[i] + soubor_č * 16777216])
+        konec
     konec
 konec
 
+konst R_OBYČ = 1000000
+konst R_XMM = 2000000
+nech rozložené = {}
 funkce erbp(h, reg, x)
+    pokud x >= R_OBYČ pak
+        nech b = získej(rozložené, h)
+        pokud b == nic pak
+            b = mapuj(rozděl(h), s => ŠESTNÁCTKOVĚ[s[0]] * 16 + ŠESTNÁCTKOVĚ[s[1]])
+            rozložené[h] = b
+        konec
+        pokud x >= R_XMM pak
+            nech r = x - R_XMM
+            nech čtení = b[2] == 0x10
+            přidej(K, 0x66)
+            pokud r > 7 pak
+                přidej(K, čtení ? 0x41 : 0x44)
+            konec
+            přidej(K, 0x0f)
+            přidej(K, 0x28)
+            přidej(K, 0xc0 + (čtení ? reg * 8 + r % 8 : r % 8 * 8 + reg))
+            vrať
+        konec
+        nech r = x - R_OBYČ
+        pokud b[0] == 0x48 nebo b[0] == 0x4c pak
+            přidej(K, b[0] + (r > 7 ? 1 : 0))
+        jinak
+            pokud r > 7 pak
+                přidej(K, 0x41)
+            konec
+            přidej(K, b[0])
+        konec
+        pro i od 1 do délka(b) - 1
+            přidej(K, b[i])
+        konec
+        přidej(K, 0xc0 + reg * 8 + r % 8)
+        vrať
+    konec
     e(h)
     pokud x >= -128 zároveň x < 128 pak
         přidej(K, 0x45 + reg * 8)
@@ -248,10 +288,13 @@ nech INSTRUKCE = {
     __fpow: [2, "51 dd 04 24 48 89 04 24 dd 04 24 d9 f1" + NA_2 + X2],
     __fskaluj: [2, ŠKÁLA + "df 3c 24 58"], __fskaluj_d: [2, ŠKÁLA + "dd 1c 24 58"],
     __fzbytek: [2, "51 dd 04 24 48 89 04 24 dd 04 24 d9 f8 df e0 f6 c4 04 75 f7 dd d9" + X2],
+    __deset: [1, "48 ba cd cc cc cc cc cc cc cc 48 f7 e2 48 89 d0 48 c1 e8 03"],
     __mulo: [2, "48 0f af c1 0f 90 c0 0f b6 c0"],
     __rsp: [0, "48 89 e0"], __rbp: [0, "48 89 e8"]
 }
 
+nech ČÍSELNÉ_OP = {__a: 4, __nebo: 1, __xor: 6}
+nech POSUNY = {__vlevo: "48 c1 e0", __vpravo: "48 c1 e8", __sar: "48 c1 f8"}
 nech POROVNÁNÍ = {"==": "84", "!=": "85", "<": "8c", ">": "8f", "<=": "8e", ">=": "8d"}
 nech OPAČNĚ = {"84": "85", "85": "84", "8c": "8d", "8d": "8c", "8f": "8e", "8e": "8f"}
 
@@ -273,32 +316,175 @@ funkce r_konst(u)
     vrať nic
 konec
 
-funkce r_přímo(u)
-    nech k = r_konst(u)
-    pokud k != nic pak
-        emov(1, k)
+funkce v_registru(jm)
+    pokud není jm v rl pak
+        vrať nic
+    konec
+    nech m = rl[jm]
+    vrať m == 3 nebo (m > 12 zároveň m < 16) ? m : nic
+konec
+
+funkce rr(op, reg, rm)
+    přidej(K, 0x48 + (reg > 7 ? 4 : 0) + (rm > 7 ? 1 : 0))
+    přidej(K, op)
+    přidej(K, 0xc0 + reg % 8 * 8 + rm % 8)
+konec
+
+funkce rmem(op, reg, základ, posun)
+    přidej(K, 0x48 + (reg > 7 ? 4 : 0) + (základ > 7 ? 1 : 0))
+    e(op)
+    nech m = reg % 8 * 8 + základ % 8
+    pokud posun >= -128 zároveň posun < 128 pak
+        přidej(K, 0x40 + m)
+        přidej(K, posun < 0 ? posun + 256 : posun)
+    jinak
+        přidej(K, 0x80 + m)
+        do32(K, posun)
+    konec
+konec
+
+funkce rčíslo(n, reg, h)
+    přidej(K, 0x48 + (reg > 7 ? 1 : 0))
+    nech malé = h >= -128 zároveň h < 128
+    přidej(K, malé ? 0x83 : 0x81)
+    přidej(K, 0xc0 + n * 8 + reg % 8)
+    pokud malé pak
+        přidej(K, h < 0 ? h + 256 : h)
+    jinak
+        do32(K, h)
+    konec
+konec
+
+funkce vejde_se(k) vrať k == nic ? nepravda : k > -2000000000 zároveň k < 2000000000 konec
+
+funkce jednoduchý(u)
+    pokud r_konst(u) != nic pak
         vrať pravda
     konec
-    pokud u[0] == "jmeno" pak
-        pokud u[2] v rl pak
-            erbp("48 8b", 1, rl[u[2]])
-            vrať pravda
-        konec
-        pokud u[2] v rg zároveň není rg[u[2]][1] pak
-            eo("48 8b 0d", rg[u[2]][0][0], rg[u[2]][0][1])
-            vrať pravda
-        konec
+    nech t = u[0]
+    nech a = u[3]
+    pokud t == "jmeno" pak
+        vrať u[2] v rl nebo u[2] v rg
+    konec
+    pokud t == "hodnota" pak
+        vrať druh(u[7]) == "text"
+    konec
+    pokud t == "index" pak
+        vrať vejde_se(r_konst(a[1])) zároveň jednoduchý(a[0])
+    konec
+    pokud t == "op" pak
+        vrať (u[2] == "+" nebo u[2] == "-") zároveň vejde_se(r_konst(a[1])) zároveň jednoduchý(a[0])
+    konec
+    pokud t == "volani" pak
+        vrať a[0][0] == "jmeno" zároveň (a[0][2] == "__b" nebo a[0][2] == "__d") zároveň jednoduchý(a[1])
     konec
     vrať nepravda
 konec
 
-funkce r_dva(a, b)
-    r_výraz(a)
-    pokud není r_přímo(b) pak
-        přidej(K, 0x50)
-        r_výraz(b)
-        e("48 89 c1 58")
+funkce r_jednoduše(u, reg)
+    nech k = r_konst(u)
+    pokud k != nic pak
+        pokud reg < 2 pak
+            emov(reg, k)
+        jinak pokud vejde_se(k) pak
+            e32("48 c7 c2", k)
+        jinak
+            e("48 ba")
+            do64(K, k)
+        konec
+        vrať
     konec
+    nech a = u[3]
+    vyber u[0]
+        případ "hodnota"
+            eo(["48 8d 05", "48 8d 0d", "48 8d 15"][reg], O_DATA, data_text(u[7]))
+        případ "jmeno"
+            nech m = v_registru(u[2])
+            pokud m != nic pak
+                rr(0x89, m, reg)
+            jinak pokud u[2] v rl pak
+                erbp("48 8b", reg, rl[u[2]])
+            jinak
+                nech g = rg[u[2]]
+                eo((g[1] ? ["48 8d 05", "48 8d 0d", "48 8d 15"] : ["48 8b 05", "48 8b 0d", "48 8b 15"])[reg], g[0][0], g[0][1])
+            konec
+        případ "index"
+            nech z = základ_do(a[0], reg)
+            rmem("8b", reg, z[0], z[1] + r_konst(a[1]) * 8)
+        případ "op"
+            nech z = základ_do(u, reg)
+            pokud z[0] == reg pak
+                pokud z[1] != 0 pak
+                    rčíslo(0, reg, z[1])
+                konec
+            jinak
+                rmem("8d", reg, z[0], z[1])
+            konec
+        jinak
+            nech z = základ_do(a[1], reg)
+            pokud a[0][2] == "__b" pak
+                rmem("0f b6", reg, z[0], z[1])
+            jinak
+                nech od_ = délka(K)
+                rmem("8b", reg, z[0], z[1])
+                K[od_] -= 8
+            konec
+    konec
+konec
+
+funkce základ_do(u, reg)
+    nech posun = 0
+    dokud u[0] == "op" zároveň r_konst(u) == nic
+        nech k = r_konst(u[3][1])
+        posun += u[2] == "+" ? k : -k
+        u = u[3][0]
+    konec
+    pokud u[0] == "jmeno" pak
+        nech m = v_registru(u[2])
+        pokud m != nic pak
+            vrať [m, posun]
+        konec
+    konec
+    r_jednoduše(u, reg)
+    vrať [reg, posun]
+konec
+
+funkce bez_volání(u)
+    pokud u[0] == "volani" pak
+        pokud u[3][0][0] != "jmeno" nebo není u[3][0][2] v INSTRUKCE pak
+            vrať nepravda
+        konec
+        pro každý x v u[3][1:]
+            pokud není bez_volání(x) pak
+                vrať nepravda
+            konec
+        konec
+        vrať pravda
+    konec
+    pro každý x v u[3]
+        pokud není bez_volání(x) pak
+            vrať nepravda
+        konec
+    konec
+    vrať pravda
+konec
+
+funkce r_dva(a, b)
+    pokud jednoduchý(b) pak
+        r_výraz(a)
+        r_jednoduše(b, 1)
+        vrať
+    konec
+    pokud jednoduchý(a) zároveň bez_volání(b) pak
+        r_výraz(b)
+        e("48 89 c1")
+        r_jednoduše(a, 0)
+        vrať
+    konec
+    r_výraz(a)
+    přidej(K, 0x50)
+    r_výraz(b)
+    e("48 89 c1 58")
 konec
 
 funkce r_volej(jm, u, argumenty)
@@ -327,20 +513,14 @@ funkce r_výraz(u)
     konec
     nech t = u[0]
     nech a = u[3]
+    pokud jednoduchý(u) pak
+        r_jednoduše(u, 0)
+        vrať
+    konec
     pokud t == "hodnota" pak
-        pokud druh(u[7]) != "text" pak
-            r_chyba(u, "tahle hodnota tu nejde použít")
-        konec
-        eo("48 8d 05", O_DATA, data_text(u[7]))
+        r_chyba(u, "tahle hodnota tu nejde použít")
     jinak pokud t == "jmeno" pak
-        pokud u[2] v rl pak
-            erbp("48 8b", 0, rl[u[2]])
-        jinak pokud u[2] v rg pak
-            nech g = rg[u[2]]
-            eo(g[1] ? "48 8d 05" : "48 8b 05", g[0][0], g[0][1])
-        jinak
-            r_chyba(u, "neznámé jméno " + u[2])
-        konec
+        r_chyba(u, "neznámé jméno " + u[2])
     jinak pokud t == "index" pak
         nech c = r_konst(a[1])
         pokud c != nic pak
@@ -365,6 +545,9 @@ funkce r_výraz(u)
             r_výraz(a[0])
             e("48 c1 e0")
             přidej(K, {2: 1, 4: 2, 8: 3, 16: 4, 32: 5}[c])
+        jinak pokud (op == "+" nebo op == "-") zároveň a[1][0] == "jmeno" zároveň v_registru(a[1][2]) != nic pak
+            r_výraz(a[0])
+            rr(op == "+" ? 0x01 : 0x29, v_registru(a[1][2]), 0)
         jinak
             r_dva(a[0], a[1])
             pokud op == "+" pak
@@ -415,8 +598,32 @@ funkce r_podm(u, š, kdy)
         r_podm(a[0], š, kdy)
         r_podm(a[1], š, kdy)
     jinak pokud t == "op" zároveň u[2] v POROVNÁNÍ pak
-        r_dva(a[0], a[1])
-        e("48 39 c8")
+        nech k = r_konst(a[1])
+        nech m = a[0][0] == "jmeno" ? v_registru(a[0][2]) : nic
+        nech n = a[1][0] == "jmeno" ? v_registru(a[1][2]) : nic
+        pokud vejde_se(k) pak
+            pokud m == nic pak
+                r_výraz(a[0])
+                m = 0
+            konec
+            pokud k == 0 pak
+                rr(0x85, m, m)
+            jinak
+                rčíslo(7, m, k)
+            konec
+        jinak pokud n != nic pak
+            pokud m == nic pak
+                r_výraz(a[0])
+                m = 0
+            konec
+            rr(0x39, n, m)
+        jinak pokud m != nic zároveň jednoduchý(a[1]) pak
+            r_jednoduše(a[1], 1)
+            rr(0x39, 1, m)
+        jinak
+            r_dva(a[0], a[1])
+            e("48 39 c8")
+        konec
         nech h = POROVNÁNÍ[u[2]]
         skoč_když("0f " + (kdy ? h : OPAČNĚ[h]), š)
     jinak
@@ -437,6 +644,20 @@ funkce r_volání(u)
         pokud i[0] != délka(a) pak
             r_chyba(u, jm + " chce argumentů " + i[0])
         konec
+        nech k = i[0] == 2 ? r_konst(a[1]) : nic
+        pokud vejde_se(k) pak
+            pokud jm v ČÍSELNÉ_OP pak
+                r_výraz(a[0])
+                rčíslo(ČÍSELNÉ_OP[jm], 0, k)
+                vrať
+            konec
+            pokud jm v POSUNY zároveň k >= 0 zároveň k < 64 pak
+                r_výraz(a[0])
+                e(POSUNY[jm])
+                přidej(K, k)
+                vrať
+            konec
+        konec
         pokud i[0] == 1 pak
             r_výraz(a[0])
         jinak pokud i[0] == 2 pak
@@ -454,7 +675,8 @@ funkce r_volání(u)
             do32(K, b[1])
         případ "__kopiruj"
             r_do_zásobníku(a)
-            e("59 5e 5f f3 a4")
+            e("59 5e 5f")
+            eo("e8", O_KÓD, rf["~kopiruj"][0][1])
         případ "__nuluj"
             r_do_zásobníku(a)
             e("59 5f 31 c0 f3 48 ab")
@@ -463,7 +685,11 @@ funkce r_volání(u)
             e("48 89 c4 48 89 c8 59 5d")
             eo("8f 05", rg["obsluha"][0][0], rg["obsluha"][0][1])
             eo("8f 05", rg["sb_n"][0][0], rg["sb_n"][0][1])
-            e("ff e1")
+            pro i od 0 do 7
+                e(["f2 0f 10 74 24", "f2 0f 10 7c 24", "f2 44 0f 10 44 24", "f2 44 0f 10 4c 24", "f2 44 0f 10 54 24", "f2 44 0f 10 5c 24", "f2 44 0f 10 64 24", "f2 44 0f 10 6c 24"][i])
+                přidej(K, i * 8)
+            konec
+            e("48 83 c4 40 41 5f 41 5e 41 5d 5b ff e1")
         případ "__volej_pole"
             r_do_zásobníku(a)
             eo("e8", O_KÓD, š_volej_pole)
@@ -525,12 +751,84 @@ funkce r_blok(b)
 konec
 
 funkce r_ulož(jm, u)
-    pokud jm v rl pak
+    nech m = v_registru(jm)
+    pokud m != nic pak
+        rr(0x89, 0, m)
+    jinak pokud jm v rl pak
         erbp("48 89", 0, rl[jm])
     jinak pokud jm v rg zároveň není rg[jm][1] pak
         eo("48 89 05", rg[jm][0][0], rg[jm][0][1])
     jinak
         r_chyba(u, "do '" + jm + "' nejde uložit")
+    konec
+konec
+
+nech půjčené = []
+funkce r_konec()
+    pro každý m v půjčené
+        rmem("8b", m[0], 5, m[1])
+    konec
+    e("c9 c3")
+konec
+
+funkce _váhy(u, v, kolik)
+    pokud u == nic pak
+        vrať
+    konec
+    pokud u[0] == "jmeno" pak
+        v[u[2]] = získej(v, u[2], 0) + kolik
+        vrať
+    konec
+    pokud u[0] == "nech" pak
+        v[u[4][0]] = získej(v, u[4][0], 0) + kolik
+    konec
+    pro každý x v u[3]
+        _váhy(x, v, u[0] == "dokud" ? kolik * 8 : kolik)
+    konec
+konec
+funkce _místní(u, m)
+    pokud u == nic pak
+        vrať
+    konec
+    pokud u[0] == "nech" pak
+        m[u[4][0]] = pravda
+    konec
+    pro každý x v u[3]
+        _místní(x, m)
+    konec
+konec
+
+funkce rozdej_registry(jm, f, n)
+    nech váhy = {}
+    nech místní = {}
+    _váhy(f[3][0], váhy, 1)
+    _místní(f[3][0], místní)
+    pro každý i, p v f[5]
+        rl[p[0]] = 16 + 8 * (n - 1 - i)
+        místní[p[0]] = pravda
+    konec
+    nech volné_r = [3, 13, 14, 15]
+    nech mez = jm == "uklid" ? 0 : 4
+    dokud délka(volné_r) > 0
+        nech nej = nic
+        pro každý j v klíče(místní)
+            nech w = získej(váhy, j, 0)
+            pokud w > mez zároveň (nej == nic ? pravda : w > váhy[nej]) pak
+                nej = j
+            konec
+        konec
+        pokud nej == nic pak
+            přeruš
+        konec
+        nech reg = odeber(volné_r, 0)
+        rn += 1
+        přidej(půjčené, [reg, -8 * rn])
+        rmem("89", reg, 5, -8 * rn)
+        pokud nej v rl pak
+            rmem("8b", reg, 5, rl[nej])
+        konec
+        rl[nej] = reg
+        smaž(místní, nej)
     konec
 konec
 
@@ -546,13 +844,27 @@ funkce r_příkaz(u)
                 rn += 1
                 rl[jm] = -8 * rn
             konec
-            erbp("48 89", 0, rl[jm])
+            r_ulož(jm, u)
         případ "prirad"
             nech c = a[0]
             pokud c[0] == "jmeno" pak
                 r_výraz(a[1])
                 r_ulož(c[2], u)
             jinak pokud c[0] == "index" pak
+                nech k = r_konst(c[3][1])
+                nech klid = bez_volání(a[1])
+                pokud jednoduchý(c[3][0]) zároveň jednoduchý(c[3][1]) zároveň klid pak
+                    r_výraz(a[1])
+                    pokud vejde_se(k) pak
+                        nech z = základ_do(c[3][0], 1)
+                        rmem("89", 0, z[0], z[1] + k * 8)
+                    jinak
+                        r_jednoduše(c[3][0], 1)
+                        r_jednoduše(c[3][1], 2)
+                        e("48 89 04 d1")
+                    konec
+                    vrať
+                konec
                 r_výraz(c[3][0])
                 přidej(K, 0x50)
                 r_výraz(c[3][1])
@@ -563,6 +875,12 @@ funkce r_příkaz(u)
                 r_chyba(u, "sem nejde uložit")
             konec
         případ "priop"
+            nech m = a[0][0] == "jmeno" ? v_registru(a[0][2]) : nic
+            nech k = r_konst(a[1])
+            pokud m != nic zároveň vejde_se(k) zároveň (u[2] == "+" nebo u[2] == "-") pak
+                rčíslo(0, m, u[2] == "+" ? k : -k)
+                vrať
+            konec
             r_výraz(U("op", u[1], u[2], [a[0], a[1]]))
             r_ulož(a[0][2], u)
         případ "pokud"
@@ -605,7 +923,7 @@ funkce r_příkaz(u)
             skoč(r_smyčky[-1][0])
         případ "vrat"
             r_výraz(a[0])
-            e("c9 c3")
+            r_konec()
         případ "blok"
             r_blok(u)
         jinak
@@ -617,6 +935,119 @@ nech š_volej = 0
 nech odkaz_volej = nic
 nech š_volej_pole = 0
 nech š_okno = 0
+
+nech KUSY = ["~zabal", "~obal2", "~des_a", "~des_b", "~velke_a", "~velke_b", "~pole", "~metoda", "~kopiruj"]
+
+funkce rychlé_kusy()
+    funkce kus(jm)
+        zarovnej_kód()
+        tady(rf[jm][0][1])
+    konec
+    funkce volej_kus(jm) eo("e8", O_KÓD, rf[jm][0][1]) konec
+    nech volné_des = [rg["volne"][0][0], rg["volne"][0][1] + 8]
+
+    kus("~zabal")
+    nech došlo = štítek()
+    eo("48 8b 05", volné_des[0], volné_des[1])
+    e("48 85 c0")
+    skoč_když("0f 84", došlo)
+    e("48 8b 50 08")
+    eo("48 89 15", volné_des[0], volné_des[1])
+    e("48 c7 00 01 00 00 00 f2 0f 11 40 08 c3")
+    tady(došlo)
+    e("51 48 83 ec 10 f2 0f 11 4c 24 08 f2 0f 11 04 24")
+    volej_kus("desetinne")
+    e("f2 0f 10 4c 24 08 48 83 c4 10 59 c3")
+
+    kus("~obal2")
+    nech druhá = štítek()
+    nech hotovo = štítek()
+    e("48 85 c0")
+    skoč_když("0f 85", druhá)
+    volej_kus("~zabal")
+    tady(druhá)
+    e("48 85 c9")
+    skoč_když("0f 85", hotovo)
+    e("50 66 0f 28 c1")
+    volej_kus("~zabal")
+    e("48 89 c1 58")
+    tady(hotovo)
+    přidej(K, 0xc3)
+
+    kus("~des_a")
+    e("a8 01 74 10 48 89 c2 48 d1 fa 0f 57 c0 f2 48 0f 2a c2 f8 c3")
+    e("48 85 c0 74 10 48 83 f8 10 72 0c 80 38 01 75 07 f2 0f 10 40 08 f8 c3 f9 c3")
+    kus("~des_b")
+    e("f6 c1 01 74 10 48 89 ca 48 d1 fa 0f 57 c9 f2 48 0f 2a ca f8 c3")
+    e("48 85 c9 74 10 48 83 f9 10 72 0c 80 39 01 75 07 f2 0f 10 49 08 f8 c3 f9 c3")
+
+    kus("~velke_a")
+    e("55 48 89 e5 51 50 48 83 ec 08 f2 0f 11 0c 24 50")
+    volej_kus("chci_des")
+    e("48 83 c4 08 66 48 0f 6e c0 f2 0f 10 0c 24 48 83 c4 08 58 59 c9 c3")
+    kus("~velke_b")
+    e("55 48 89 e5 50 51 48 83 ec 08 f2 0f 11 04 24 51")
+    volej_kus("chci_des")
+    e("48 83 c4 08 66 48 0f 6e c8 f2 0f 10 04 24 48 83 c4 08 59 58 c9 c3")
+
+    kus("~pole")
+    nech není_tam = štítek()
+    e("a8 01")
+    skoč_když("0f 85", není_tam)
+    e("48 83 f8 10")
+    skoč_když("0f 82", není_tam)
+    e("80 38 08 75 06 48 8b 48 10 eb 0c 80 38 05")
+    skoč_když("0f 85", není_tam)
+    e("48 89 c1 48 8b 12 48 8b 49 20 48 3b 51 08")
+    skoč_když("0f 87", není_tam)
+    e("48 8d 0c d1 4c 39 01")
+    skoč_když("0f 85", není_tam)
+    e("f8 c3")
+    tady(není_tam)
+    e("f9 c3")
+
+    kus("~metoda")
+    nech nevím = štítek()
+    e("a8 01")
+    skoč_když("0f 85", nevím)
+    e("48 83 f8 10")
+    skoč_když("0f 82", nevím)
+    e("80 38 08")
+    skoč_když("0f 85", nevím)
+    e("4c 8b 40 08 4c 3b 02")
+    skoč_když("0f 85", nevím)
+    eo("4c 8b 05", rg["verze_metod"][0][0], rg["verze_metod"][0][1])
+    e("4c 3b 42 10")
+    skoč_když("0f 85", nevím)
+    e("48 8b 42 08 f8 c3")
+    tady(nevím)
+    e("f9 c3")
+
+    kus("~kopiruj")
+    nech dlouhé = štítek()
+    nech po_osmi = štítek()
+    nech zbytek_b = štítek()
+    nech po_jednom = štítek()
+    nech hotovo_k = štítek()
+    e("48 81 f9 00 02 00 00")
+    skoč_když("0f 83", dlouhé)
+    tady(po_osmi)
+    e("48 83 e9 08")
+    skoč_když("0f 82", zbytek_b)
+    e("48 8b 06 48 89 07 48 83 c6 08 48 83 c7 08")
+    skoč(po_osmi)
+    tady(zbytek_b)
+    e("48 83 c1 08")
+    skoč_když("0f 84", hotovo_k)
+    tady(po_jednom)
+    e("8a 06 88 07 48 ff c6 48 ff c7 48 ff c9")
+    skoč_když("0f 85", po_jednom)
+    tady(hotovo_k)
+    přidej(K, 0xc3)
+    tady(dlouhé)
+    e("f3 a4 c3")
+    zarovnej_kód()
+konec
 
 funkce pomocné_kusy()
     tady(š_volej)
@@ -676,6 +1107,9 @@ funkce přelož_jádro(zdroj)
             r_chyba(u, "sem tenhle příkaz nepatří")
         konec
     konec
+    pro každý jm v KUSY
+        rf[jm] = [[O_KÓD, štítek()], 0]
+    konec
     pro každý u v s[3]
         pokud u[0] == "fdecl" pak
             nech f = u[3][0]
@@ -684,19 +1118,20 @@ funkce přelož_jádro(zdroj)
             tady(rf[u[2]][0][1])
             rl = {}
             rn = 0
-            pro každý i, p v f[5]
-                rl[p[0]] = 16 + 8 * (n - 1 - i)
-            konec
+            půjčené = []
             e("55 48 89 e5 48 81 ec")
             nech místo = délka(K)
             do32(K, 0)
+            rozdej_registry(u[2], f, n)
             r_blok(f[3][0])
-            e("31 c0 c9 c3")
+            e("31 c0")
+            r_konec()
             přepiš32(K, místo, 8 * rn)
         konec
     konec
     rl = {}
     zarovnej_kód()
+    rychlé_kusy()
     pomocné_kusy()
     obsluha_okna()
 konec

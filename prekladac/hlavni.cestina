@@ -1,6 +1,6 @@
 použij "obraz.cestina"
 
-konst VERZE = "2.3"
+konst VERZE = "3.0"
 
 nech NÁPOVĚDA = """
 Čeština, programovací jazyk s českými klíčovými slovy
@@ -41,6 +41,7 @@ funkce spusť_soubor(cesta, do_složky)
     moduly = {}
     soubory_jmen = []
     soubory_zdrojů = []
+    známá = {}
     nech stav = __jit_stav()
     nech výsledek = 0
     nech původní = __slozka()
@@ -56,7 +57,7 @@ funkce spusť_soubor(cesta, do_složky)
     zkus
         __jit_spust(přelož_do_paměti(Modul("", p[0]), p[1], nepravda))
     chyť e
-        do_chyb(popiš_chybu(e, soubory_jmen, soubory_zdrojů))
+        do_chyb(popiš_chybu(e, soubory_jmen, soubory_zdrojů, všechna_známá()))
         výsledek = 1
     konec
     __splachni()
@@ -75,6 +76,95 @@ funkce holé_jméno(c)
     vrať c
 konec
 
+funkce soubory_složky(kde, jm)
+    nech v = []
+    pro každý s v seřaď(__soubory(kde + jm))
+        nech c = jm + "/" + s
+        pokud __existuje(kde + c) == 2 pak
+            přidej_všechny(v, soubory_složky(kde, c))
+        jinak
+            přidej(v, c)
+        konec
+    konec
+    vrať v
+konec
+
+funkce přibal_soubory(kde, výstup)
+    nech seznam = []
+    nech už = {}
+    pro každý z v zmíněné
+        nech c = z[0]
+        pokud c == "" nebo c v už nebo je_absolutní(c) pak
+            pokračuj
+        konec
+        už[c] = pravda
+        dokud délka(c) > 1 zároveň (c[-1] == "/" nebo c[-1] == "\\")
+            c = c[:-1]
+        konec
+        nech co = __existuje(kde + c)
+        pokud co == 1 pak
+            přidej(seznam, c)
+        jinak pokud co == 2 zároveň z[1] == 1 pak
+            přidej_všechny(seznam, soubory_složky(kde, c))
+        jinak pokud co == 0 zároveň z[1] > 0 pak
+            vypiš $"Pozor: soubor '{c}' vedle programu není, do .exe se nedostal."
+        konec
+    konec
+    nech obsahy = []
+    nech hotové = {}
+    pro každý c v seznam
+        nech klíč = _klíč(c)
+        nech obsah = __cti_soubor(kde + c)
+        pokud není klíč v hotové zároveň obsah != nic pak
+            hotové[klíč] = pravda
+            přidej(obsahy, [klíč, obsah, bajtů(obsah), c])
+        konec
+    konec
+    pokud délka(obsahy) == 0 pak
+        vrať pravda
+    konec
+    nech součet_ = 0
+    pro každý o v obsahy
+        součet_ += o[2]
+    konec
+    nech pevně = n => doplň_zleva(text(n), 12, "0")
+    funkce seznam_souborů(zbývá)
+        nech ř = []
+        pro každý o v obsahy
+            přidej(ř, $"{o[0]}|{pevně(zbývá)}|{o[2]}")
+            zbývá -= o[2]
+        konec
+        vrať spoj(ř, "\n")
+    konec
+    nech délka_t = bajtů(seznam_souborů(0))
+    nech tabulka = seznam_souborů(součet_ + délka_t + 27)
+    pro každý o v obsahy
+        pokud není __zapis_soubor(výstup, o[1], pravda) pak
+            vrať nepravda
+        konec
+    konec
+    __zapis_soubor(výstup, tabulka, pravda)
+    vypiš $"Uvnitř: {spoj(mapuj(obsahy, o => o[3]), ", ")} ({(součet_ + 1023) // 1024} kB)"
+    vrať __zapis_soubor(výstup, "CESTINA-SOUBORY" + pevně(délka_t), pravda)
+konec
+
+funkce _klíč(c)
+    c = nahraď(c, "\\", "/")
+    dokud c[:2] == "./"
+        c = c[2:]
+    konec
+    vrať malá(c)
+konec
+
+funkce řekni_neznámá(začátek)
+    pro každý n v neznámá
+        nech kde = n[1] > 0 ? " v " + soubory_jmen[n[1]] : ""
+        nech rada = nejbližší(n[2], KLÍČOVÁ_SLOVA + všechna_známá())
+        do_chyb($"{začátek} na řádku {n[0]}{kde}: neznám jméno '{n[2]}'" + (rada == nic ? "" : $" (nemyslel jsi '{rada}'?)"))
+    konec
+    vrať délka(neznámá)
+konec
+
 funkce sestav(cesta, výstup, windows)
     nech p = načti_program(cesta)
     pokud p == nic pak
@@ -86,18 +176,33 @@ funkce sestav(cesta, výstup, windows)
     konec
     zkus
         nech start = přelož_program(p[0], p[1], windows)
+        moje_ikona = nic
+        pokud ikona_programu != nic zároveň windows pak
+            nech obsah = __cti_soubor(spoj_cestu(složka(p[0]), ikona_programu))
+            pokud obsah == nic pak
+                vypiš $"Pozor: ikona '{ikona_programu}' vedle programu není."
+            jinak pokud není nastav_ikonu(obsah) pak
+                moje_ikona = nic
+                vypiš $"Pozor: ikona '{ikona_programu}' musí být obrázek .png nebo .ico."
+            konec
+        konec
         nech b = windows ? obraz_windows(start, jm) : obraz_linux(start)
         pokud není __zapis_soubor(výstup, z_bajtů(b), nepravda) pak
             do_chyb($"Chyba: do souboru '{výstup}' nejde zapsat (neběží zrovna?)")
             vrať 1
         konec
         __spustitelny(výstup)
+        řekni_neznámá("Pozor, chyba")
+        pokud není přibal_soubory(složka(p[0]), výstup) pak
+            do_chyb($"Chyba: do souboru '{výstup}' se nevešly přibalené soubory")
+            vrať 1
+        konec
         vypiš $"Hotovo: {výstup} ({(délka(b) + 1023) // 1024} kB)"
     chyť e
         pokud není má_vlastnost(e, "při_překladu") pak
             vyhoď e
         konec
-        do_chyb(popiš_chybu(e, soubory_jmen, soubory_zdrojů))
+        do_chyb(popiš_chybu(e, soubory_jmen, soubory_zdrojů, všechna_známá()))
         vrať 1
     konec
     vrať 0
@@ -114,7 +219,10 @@ funkce zkontroluj(cesta)
         pokud není má_vlastnost(e, "při_překladu") pak
             vyhoď e
         konec
-        do_chyb(popiš_chybu(e, soubory_jmen, soubory_zdrojů))
+        do_chyb(popiš_chybu(e, soubory_jmen, soubory_zdrojů, všechna_známá()))
+        vrať 1
+    konec
+    pokud řekni_neznámá("Chyba") > 0 pak
         vrať 1
     konec
     vypiš "V zápisu programu není chyba."
@@ -195,7 +303,7 @@ funkce interaktivně()
             zásobník = ""
         chyť e
             pokud není e je Neúplný pak
-                vypiš popiš_chybu(e, soubory_jmen, soubory_zdrojů)
+                vypiš popiš_chybu(e, soubory_jmen, soubory_zdrojů, všechna_známá())
                 zásobník = ""
             konec
         konec

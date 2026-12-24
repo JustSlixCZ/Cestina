@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 )
 
-const verze = "2.3"
+const verze = "3.0"
 
 //go:embed knihovna/*.cestina
 var soubory embed.FS

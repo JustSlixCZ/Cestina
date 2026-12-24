@@ -14,6 +14,9 @@ třída Modul
         toto.cesta = cesta
         toto.g = {}
         toto.aliasy = {}
+        toto.typy = {}
+        toto.rozvrhy = {}
+        toto.ukázka = nepravda
         toto.cizí = {}
         toto.knihovna = knihovna
         toto.štítek = -1
@@ -28,8 +31,17 @@ třída Modul
     konec
 konec
 
+nech známá = {}
+nech neznámá = []
+
+funkce zapamatuj(jm)
+    pokud délka(jm) > 2 zároveň jm[0] != "_" pak
+        známá[jm] = pravda
+    konec
+konec
+
 funkce nový_rozsah(rodič_, modul)
-    vrať [rodič_, modul, {}, {}, {}, [], 0, nepravda, {}, [], [], [], []]
+    vrať [rodič_, modul, {}, {}, {}, [], 0, nepravda, {}, [], [], [], [], [], [], 0, "T", nic]
 konec
 
 funkce _sbírej(u, dekl, vnořené)
@@ -131,19 +143,200 @@ funkce odstraň(n)
     konec
 konec
 
+nech DRUHY_TYPŮ = {celé: "C", desetinné: "d", číslo: "N", seznam: "L"}
+nech ZNAČKY_TYPŮ = {text: "03", seznam: "04", slovník: "05", objekt: "08"}
+
+funkce druh_typu(typ) vrať typ == nic ? nic : získej(DRUHY_TYPŮ, typ, "T") konec
+
+funkce posbírej_typy(u, v)
+    pokud u == nic pak
+        vrať
+    konec
+    nech t = u[0]
+    pokud t == "hodnota" nebo t == "jmeno" nebo t == "funkce" nebo t == "fdecl" nebo t == "trida" pak
+        vrať
+    konec
+    pokud t == "nech" zároveň u[7] != nic pak
+        pro každý i, jm v u[4]
+            zapiš_typ(v, jm, u[7][i], u[1])
+        konec
+    konec
+    pro každý x v u[3]
+        posbírej_typy(x, v)
+    konec
+konec
+
+funkce zapiš_typ(v, jm, typ, ř)
+    pokud typ == nic pak
+        vrať
+    konec
+    nech už = získej(v, jm)
+    pokud už != nic zároveň už != typ pak
+        potíž(ř, "'" + jm + "' už má typ " + jméno_typu(už) + ", nemůže mít i " + jméno_typu(typ))
+    konec
+    v[jm] = typ
+konec
+
+funkce typy_funkce(u)
+    nech v = {}
+    pro každý p v u[5]
+        zapiš_typ(v, p[0], p[3], u[1])
+    konec
+    pro každý x v u[3]
+        posbírej_typy(x, v)
+    konec
+    vrať v
+konec
+
+funkce jméno_typu(typ)
+    nech v = typ[-1] == "?" ? typ[:-1] : typ
+    vrať v[0] == "@" ? v[1:] : v
+konec
+
+funkce typ_jména(z, jm)
+    nech h = z
+    dokud h != nic
+        pokud jm v h[3] pak
+            vrať h[3][jm][6]
+        konec
+        pokud h[7] pak
+            přeruš
+        konec
+        h = h[0]
+    konec
+    vrať typ_globu(z[1], jm)
+konec
+
+funkce typ_globu(m, jm)
+    nech typ = získej(m.typy, jm)
+    vrať typ == nic ? nic : popis_typu(typ, "proměnná", jm)
+konec
+
+funkce popis_typu(typ, co, jm) vrať typ == nic ? nic : [typ, co + " '" + jm + "'"] konec
+
+funkce vynuť(z, t, ř, dr)
+    pokud t == nic pak
+        vrať dr
+    konec
+    nech typ = t[0]
+    nech smí_nic = typ[-1] == "?"
+    nech hotovo = štítek()
+    pokud smí_nic pak
+        typ = typ[:-1]
+        zabal(dr)
+        dr = "T"
+        e("48 83 f8 02")
+        skoč_když("0f 84", hotovo)
+    konec
+    nech špatně = štítek()
+    nech potom = štítek()
+    nech před = dr
+    nech použito = pravda
+    pokud typ == "celé" pak
+        pokud dr == "C" pak
+            vrať "C"
+        konec
+        pokud dr == "d" pak
+            skoč(špatně)
+        jinak
+            e("a8 01")
+            skoč_když("0f 84", špatně)
+        konec
+        dr = "C"
+    jinak pokud typ == "desetinné" pak
+        použito = dr != "d"
+        na_holé(0, dr, ř, špatně)
+        tady(potom)
+        dr = "d"
+    jinak pokud typ == "číslo" pak
+        pokud dr v ČÍSELNÉ pak
+            vrať dr
+        konec
+        nech dobře = štítek()
+        pokud dr == "S" pak
+            e("48 85 c0")
+            skoč_když("0f 84", dobře)
+        konec
+        e("a8 01")
+        skoč_když("0f 85", dobře)
+        e("48 83 f8 10")
+        skoč_když("0f 82", špatně)
+        e("80 38 02")
+        skoč_když("0f 87", špatně)
+        tady(dobře)
+        dr = "N"
+    jinak
+        zabal(dr)
+        pokud dr == "L" zároveň typ == "seznam" pak
+            vrať "L"
+        konec
+        před = "T"
+        dr = typ == "seznam" ? "L" : "T"
+        pokud typ[0] == "@" pak
+            přidej(K, 0x50)
+            přidej(K, 0x50)
+            výraz_(z, U("jmeno", ř == nic ? 0 : ř, typ[1:], []))
+            přidej(K, 0x50)
+            rtn("je_typu", ř)
+            e("48 85 c0 58")
+            skoč_když("0f 84", špatně)
+        jinak pokud typ == "pravdivost" pak
+            e("48 89 c2 48 83 e2 fd 48 83 fa 04")
+            skoč_když("0f 85", špatně)
+        jinak
+            e("a8 01")
+            skoč_když("0f 85", špatně)
+            e("48 83 f8 10")
+            skoč_když("0f 82", špatně)
+            pokud typ == "funkce" pak
+                e("0f b6 10 83 e2 fe 83 fa 06")
+            jinak
+                e("80 38 " + ZNAČKY_TYPŮ[typ])
+            konec
+            skoč_když("0f 85", špatně)
+        konec
+    konec
+    pokud smí_nic pak
+        zabal(dr)
+        dr = "T"
+    konec
+    tady(hotovo)
+    pokud použito pak
+        studený(špatně, "f", funkce()
+            zabal(před)
+            přidej(K, 0x50)
+            tlač_text(t[1])
+            tlač_text(jméno_typu(typ) + (typ == "celé" nebo typ == "desetinné" ? " číslo" : ""))
+            pokud typ == "desetinné" pak
+                rtn("desetinny_typ", ř)
+                e("f2 0f 10 40 08")
+                skoč(potom)
+            jinak
+                rtn("spatny_typ", ř)
+            konec
+        konec, nic, nic)
+    konec
+    vrať dr
+konec
+
 funkce ram(odkaz, h) eo(h, odkaz[0], odkaz[1]) konec
 
 funkce studený(š, co, a, b, ř)
-    přidej(studené, [š, co, a, b, ř])
+    přidej(studené, [š, co, a, b, ř, délka(vložené_řádky) == 0 ? nic : vložené_řádky[:]])
 konec
 
 funkce dopiš_studené()
     nech i = 0
+    nech staré_řádky = vložené_řádky
     dokud i < délka(studené)
         nech s = studené[i]
         i += 1
+        vložené_řádky = s[5] == nic ? [] : s[5]
         tady(s[0])
         vyber s[1]
+            případ "f"
+                nech f = s[2]
+                f()
             případ "neznam"
                 tlač_text(s[2])
                 rtn("neznam", s[4])
@@ -181,12 +374,13 @@ funkce dopiš_studené()
                 skoč(s[3])
         konec
     konec
+    vložené_řádky = staré_řádky
     studené = []
 konec
 
 funkce najdi_místní(z, jm)
     pokud z[7] pak
-        vrať nic
+        vrať jm v z[2] ? ["l", z[2][jm]] : nic
     konec
     pokud jm v z[2] pak
         vrať ["l", z[2][jm]]
@@ -223,13 +417,22 @@ funkce zachycené(z, jm)
 konec
 
 funkce nový_glob(m, jm)
-    nech g = [[O_BSS, bss], nepravda]
-    bss += 8
+    nech g = [[O_BSS, bss], nepravda, nic]
+    bss += 16
     m.g[jm] = g
     vrať g
 konec
 
+nech chybějící = nic
+
+funkce hlaš_neznámé(z, jm, ř)
+    pokud chybějící == jm zároveň není z[1].knihovna pak
+        přidej(neznámá, [ř, soubor_č, jm])
+    konec
+konec
+
 funkce glob(z, jm)
+    chybějící = nic
     nech h = z
     dokud není h[7]
         h = h[0]
@@ -251,32 +454,82 @@ funkce glob(z, jm)
     pokud jm v vestavěné_bez pak
         vrať vestavěné_bez[jm]
     konec
+    pokud není jm v h[8] pak
+        chybějící = jm
+    konec
     vrať nový_glob(m, jm)
 konec
 
 nech NAČTI = ["48 8b", "48 8b"]
 nech TEST = ["48 85 c0", "48 85 c9"]
 
-funkce čti_jméno(z, u, reg)
+funkce čti_proměnnou(z, u, reg, holé)
     nech jm = u[2]
+    nech ř = u[1]
     nech p = najdi_místní(z, jm)
     nech jistá = nepravda
+    nech dr = "T"
+    nech druhé = nic
+    nech první_ = nic
     pokud p == nic pak
         pokud jm v z[1].aliasy zároveň není jm v z[1].g pak
-            potíž(u[1], "'" + jm + "' je modul, použij ho s tečkou: " + jm + ".něco")
+            potíž(ř, "'" + jm + "' je modul, použij ho s tečkou: " + jm + ".něco")
         konec
         nech g = glob(z, jm)
+        hlaš_neznámé(z, jm, ř)
         ram(g[0], reg == 0 ? "48 8b 05" : "48 8b 0d")
         jistá = není z[1].knihovna zároveň získej(vestavěné, jm) == g
+        nech typ = z[1].ukázka ? nic : získej(z[1].typy, jm)
+        pokud typ == "celé" nebo typ == "seznam" pak
+            dr = druh_typu(typ)
+        jinak pokud typ == "desetinné" zároveň holé pak
+            nech jinak_ = štítek()
+            nech zpět = štítek()
+            e(reg == 0 ? "48 83 f8 08" : "48 83 f9 08")
+            skoč_když("0f 85", jinak_)
+            ram([g[0][0], g[0][1] + 8], reg == 0 ? "f2 0f 10 05" : "f2 0f 10 0d")
+            tady(zpět)
+            studený(jinak_, "f", funkce()
+                nech je_ = štítek()
+                e(TEST[reg])
+                skoč_když("0f 85", je_)
+                tlač_text(jm)
+                rtn("neznam", ř)
+                tady(je_)
+                e(reg == 0 ? "f2 0f 10 40 08" : "f2 0f 10 49 08")
+                skoč(zpět)
+            konec, nic, nic)
+            vrať "d"
+        jinak pokud není z[1].knihovna zároveň není jistá pak
+            dr = "S"
+            první_ = g[0]
+            druhé = [g[0][0], g[0][1] + 8]
+        konec
     jinak pokud p[0] == "l" pak
         nech v = p[1]
-        erbp("48 8b", reg, v[0])
         jistá = v[3]
+        dr = v[4]
+        pokud dr == "d" pak
+            pokud není jistá pak
+                nech š = štítek()
+                studený(š, "neznam", jm, nic, ř)
+                erbp("48 83", 7, v[5])
+                přidej(K, 0)
+                skoč_když("0f 84", š)
+            konec
+            erbp("f2 0f 10", reg, v[0])
+            vrať "d"
+        konec
+        erbp("48 8b", reg, v[0])
+        pokud v[5] != 0 pak
+            první_ = v[0]
+            druhé = v[5]
+        konec
         pokud v[1] pak
             pokud není jistá pak
                 e(TEST[reg])
                 nech š = štítek()
-                studený(š, "neznam", jm, nic, u[1])
+                studený(š, "neznam", jm, nic, ř)
                 skoč_když("0f 84", š)
             konec
             e(reg == 0 ? "48 8b 40 08" : "48 8b 49 08")
@@ -286,21 +539,107 @@ funkce čti_jméno(z, u, reg)
         e32(reg == 0 ? "48 8b 80" : "48 8b 89", 24 + 8 * p[1])
         e(reg == 0 ? "48 8b 40 08" : "48 8b 49 08")
     konec
+    pokud druhé != nic pak
+        nech š = štítek()
+        nech zpět = štítek()
+        e(reg == 0 ? "48 83 f8 08" : "48 83 f9 08")
+        skoč_když("0f 86", š)
+        tady(zpět)
+        studený(š, "f", funkce()
+            nech holá = štítek()
+            skoč_když("0f 84", holá)
+            e(TEST[reg])
+            skoč_když("0f 85", zpět)
+            tlač_text(jm)
+            rtn("neznam", ř)
+            tady(holá)
+            pokud holé pak
+                pokud druh(druhé) == "seznam" pak
+                    ram(druhé, reg == 0 ? "f2 0f 10 05" : "f2 0f 10 0d")
+                jinak
+                    erbp("f2 0f 10", reg, druhé)
+                konec
+                e(reg == 0 ? "31 c0" : "31 c9")
+            jinak
+                pokud reg == 1 pak
+                    přidej(K, 0x50)
+                konec
+                pokud druh(druhé) == "seznam" pak
+                    ram(druhé, "f2 0f 10 05")
+                jinak
+                    erbp("f2 0f 10", 0, druhé)
+                konec
+                zabal_holé()
+                pokud druh(první_) == "seznam" pak
+                    ram(první_, "48 89 05")
+                jinak
+                    erbp("48 89", 0, první_)
+                konec
+                pokud reg == 1 pak
+                    e("48 89 c1 58")
+                konec
+            konec
+            skoč(zpět)
+        konec, nic, nic)
+        vrať holé ? dr : (dr == "N" ? "N" : "T")
+    konec
     pokud není jistá pak
         nech š = štítek()
-        studený(š, "neznam", jm, nic, u[1])
+        studený(š, "neznam", jm, nic, ř)
         e(TEST[reg])
         skoč_když("0f 84", š)
+    konec
+    vrať dr
+konec
+
+funkce čti_jméno(z, u, reg)
+    pokud čti_proměnnou(z, u, reg, nepravda) == "d" pak
+        pokud reg == 1 pak
+            e("50 66 0f 28 c1")
+            zabal_holé()
+            e("48 89 c1 58")
+        jinak
+            zabal_holé()
+        konec
+    konec
+konec
+
+funkce ulož_holé(první_, druhé, dr)
+    nech bss_ = druh(první_) == "seznam"
+    pokud dr == "d" pak
+        pokud bss_ pak
+            ram(druhé, "f2 0f 11 05")
+        jinak
+            erbp("f2 0f 11", 0, druhé)
+        konec
+        e("b8 08 00 00 00")
+    jinak pokud dr == "N" nebo dr == "S" pak
+        pokud bss_ pak
+            ram(druhé, "f2 0f 11 05")
+        jinak
+            erbp("f2 0f 11", 0, druhé)
+        konec
+        e("ba 08 00 00 00 48 85 c0 48 0f 44 c2")
+    konec
+    pokud bss_ pak
+        ram(první_, "48 89 05")
+    jinak
+        erbp("48 89", 0, první_)
     konec
 konec
 
 funkce konstanta(jm, ř) potíž(ř, "'" + jm + "' je konstanta, nejde změnit") konec
 
-funkce ulož_jméno(z, jm, ř)
+funkce ulož_jméno(z, jm, ř, dr = "T")
+    dr = vynuť(z, typ_jména(z, jm), ř, dr)
     nech p = najdi_místní(z, jm)
+    pokud p == nic ? z[1].knihovna : p[0] != "l" nebo p[1][4] v V_RAX pak
+        zabal(dr)
+    konec
     nech chybí = štítek()
     pokud p == nic pak
         nech g = glob(z, jm)
+        hlaš_neznámé(z, jm, ř)
         pokud g[1] pak
             konstanta(jm, ř)
         konec
@@ -312,13 +651,28 @@ funkce ulož_jméno(z, jm, ř)
         ram(g[0], "48 8b 0d")
         e("48 85 c9")
         skoč_když("0f 84", chybí)
-        ram(g[0], "48 89 05")
+        pokud z[1].knihovna pak
+            ram(g[0], "48 89 05")
+        jinak
+            ulož_holé(g[0], [g[0][0], g[0][1] + 8], dr)
+        konec
     jinak pokud p[0] == "l" pak
         nech v = p[1]
         pokud v[2] pak
             konstanta(jm, ř)
         konec
-        pokud v[1] pak
+        pokud v[4] == "d" pak
+            pokud není v[3] pak
+                erbp("48 83", 7, v[5])
+                přidej(K, 0)
+                skoč_když("0f 84", chybí)
+            konec
+            erbp("f2 0f 11", 0, v[0])
+            pokud délka(v) > 7 pak
+                erbp("48 8b", 1, v[7])
+                e("f2 0f 11 41 08")
+            konec
+        jinak pokud v[1] pak
             erbp("48 8b", 1, v[0])
             pokud není v[3] pak
                 e("48 85 c9")
@@ -333,7 +687,11 @@ funkce ulož_jméno(z, jm, ř)
                 přidej(K, 0)
                 skoč_když("0f 84", chybí)
             konec
-            erbp("48 89", 0, v[0])
+            pokud v[5] != 0 pak
+                ulož_holé(v[0], v[5], dr)
+            jinak
+                erbp("48 89", 0, v[0])
+            konec
         konec
     jinak
         pokud p[2] pak
@@ -348,13 +706,19 @@ funkce ulož_jméno(z, jm, ř)
     studený(chybí, "neni", jm, nic, ř)
 konec
 
+nech ř_příkazu = nic
+
 funkce deklaruj(z, jm, k)
-    pokud z[7] pak
+    pokud z[7] zároveň není jm v z[3] pak
         nech g = získej(z[1].g, jm)
         pokud g == nic nebo smaž(z[1].cizí, jm) pak
             g = nový_glob(z[1], jm)
         konec
         g[1] = k
+        pokud délka(g) < 3 pak
+            přidej(g, nic)
+        konec
+        g[2] = typ_globu(z[1], jm)
         vrať ["g", g]
     konec
     nech v = z[3][jm]
@@ -372,15 +736,31 @@ funkce připrav(m)
     konec
 konec
 
-funkce ulož_novou(z, m)
+funkce ulož_novou(z, m, dr = "T")
+    dr = vynuť(z, m[0] == "g" ? m[1][2] : m[1][6], ř_příkazu, dr)
     pokud m[0] == "g" pak
-        ram(m[1][0], "48 89 05")
+        pokud z[1].knihovna pak
+            zabal(dr)
+            ram(m[1][0], "48 89 05")
+        jinak
+            ulož_holé(m[1][0], [m[1][0][0], m[1][0][1] + 8], dr)
+        konec
         vrať
     konec
     nech v = m[1]
-    pokud není v[1] pak
+    pokud v[4] == "d" pak
+        erbp("f2 0f 11", 0, v[0])
+        pokud není v[3] pak
+            erbp("48 c7", 0, v[5])
+            do32(K, 8)
+        konec
+    jinak pokud v[5] != 0 pak
+        ulož_holé(v[0], v[5], dr)
+    jinak pokud není v[1] pak
+        zabal(dr)
         erbp("48 89", 0, v[0])
     jinak
+        zabal(dr)
         erbp("48 8b", 1, v[0])
         pokud m[0] != "b" zároveň není v[3] pak
             nech š = štítek()
@@ -521,8 +901,7 @@ funkce _v_op(z, u)
         jako_pravda(z, u)
         vrať
     konec
-    dva(z, u[3][0], u[3][1])
-    operace(op, u[1], je_malé(u[3][1]), je_malé(u[3][0]))
+    zabal(výraz_s(z, u))
 konec
 
 funkce operace(op, ř, malé_b, malé_a)
@@ -590,46 +969,8 @@ funkce podmínka(z, u, š, kdy)
     konec
     pokud t == "op" pak
         nech op = u[2]
-        pokud op v SROVNÁNÍ pak
-            nech s = SROVNÁNÍ[op]
-            dva(z, a[0], a[1])
-            nech pomalu = štítek()
-            nech zpět = štítek()
-            pokud je_malé(a[1]) pak
-                e("a8 01")
-            jinak pokud je_malé(a[0]) pak
-                e("f6 c1 01")
-            jinak
-                e("48 89 c2 48 21 ca f6 c2 01")
-            konec
-            skoč_když("0f 84", pomalu)
-            e("48 39 c8")
-            skoč_když("0f " + s[kdy ? 1 : 2], š)
-            tady(zpět)
-            studený(pomalu, "srovnani", [s[0], š, kdy], zpět, u[1])
-            vrať
-        konec
-        pokud op == "==" nebo op == "!=" pak
-            nech kdy_stejné = (op == "==") == kdy
-            dva(z, a[0], a[1])
-            e("48 39 c8")
-            nech zpět = štítek()
-            skoč_když("0f 84", kdy_stejné ? š : zpět)
-            nech pevné = a[1][0] == "hodnota" zároveň (a[1][7] == nic nebo druh(a[1][7]) == "pravdivost")
-            pokud pevné pak
-                pokud není kdy_stejné pak
-                    skoč(š)
-                konec
-            jinak
-                nech pomalu = štítek()
-                e("48 89 c2 48 21 ca f6 c2 01")
-                skoč_když("0f 84", pomalu)
-                pokud není kdy_stejné pak
-                    skoč(š)
-                konec
-                studený(pomalu, "stejne", [š, kdy_stejné], zpět, u[1])
-            konec
-            tady(zpět)
+        pokud op v SROVNÁNÍ nebo op == "==" nebo op == "!=" pak
+            srovnej_skok(z, u, š, kdy)
             vrať
         konec
     konec
@@ -670,35 +1011,13 @@ funkce podmínka(z, u, š, kdy)
     studený(špatně, "podminka", nic, nic, u[1])
 konec
 
-funkce _v_ternar(z, u)
-    nech ne = štítek()
-    nech konec_ = štítek()
-    podmínka(z, u[3][0], ne, nepravda)
-    výraz_(z, u[3][1])
-    skoč(konec_)
-    tady(ne)
-    výraz_(z, u[3][2])
-    tady(konec_)
-konec
+funkce _v_ternar(z, u) zabal(výraz_s(z, u)) konec
 
-funkce _v_minus(z, u)
-    nech x = u[3][0]
-    pokud je_malé(x) pak
-        emov(0, -x[7] * 2 + 1)
-        vrať
-    konec
-    výraz_(z, x)
-    přidej(K, 0x50)
-    rtn("opacne", u[1])
-konec
+funkce _v_minus(z, u) zabal(výraz_s(z, u)) konec
 
 funkce _v_index(z, u)
-    nech a = u[3]
-    výraz_(z, a[0])
-    přidej(K, 0x50)
-    výraz_(z, a[1])
-    přidej(K, 0x50)
-    rtn("cti_index", u[1])
+    dva(z, u[3][0], u[3][1])
+    čti_prvek(u[1], víme_o_prvku(z, u[3][0], u[3][1]))
 konec
 
 funkce _v_rez(z, u)
@@ -739,13 +1058,14 @@ konec
 funkce _v_pole(z, u)
     nech g = modulové(z, u)
     pokud g != nic pak
-        ram(g[0], "48 8b 05")
+        čti_glob(g)
         vrať
     konec
-    výraz_(z, u[3][0])
-    přidej(K, 0x50)
-    tlač_text(u[2])
-    rtn("cti_pole", u[1])
+    nech moje = moje_toto(z, u[3][0])
+    pokud moje == nic pak
+        výraz_(z, u[3][0])
+    konec
+    čti_vlastnost(u[2], u[1], nepravda, moje)
 konec
 
 funkce zavolej_hodnotu(n, ř)
@@ -756,11 +1076,301 @@ funkce zavolej_hodnotu(n, ř)
     odstraň(n + 1)
 konec
 
+nech přímé = {}
+nech přímé_bez = {}
+funkce zapiš_přímou(jm, co)
+    přímé[jm] = co
+    pokud jm == malá(jm) zároveň norma(jm) != jm pak
+        přímé_bez[norma(jm)] = co
+    konec
+konec
+funkce najdi_přímé(s)
+    pro každý u v s[3]
+        pokud u[0] == "fdecl" pak
+            nech f = u[3][0]
+            nech b = f[3][0][3]
+            pokud délka(b) == 1 pak
+                nech v = b[0][0] == "vrat" ? b[0][3][0] : nic
+                pokud v != nic pak
+                    pokud v[0] == "volani" pak
+                        nech c = v[3]
+                        nech stejné = c[0][0] == "jmeno" zároveň délka(c) == délka(f[5]) + 1
+                        pro každý i, par v f[5]
+                            stejné = stejné zároveň par[1] == nic zároveň není par[2] zároveň c[i + 1][0] == "jmeno"
+                            stejné = stejné ? c[i + 1][2] == par[0] : nepravda
+                        konec
+                        pokud stejné pak
+                            pokud c[0][2][:2] == "__" pak
+                                zapiš_přímou(u[2], [c[0][2][2:], délka(f[5])])
+                            konec
+                        konec
+                    konec
+                konec
+            konec
+        konec
+    konec
+konec
+
+funkce přímá_funkce(z, u)
+    nech c = u[3][0]
+    pokud c[0] != "jmeno" pak
+        vrať nic
+    konec
+    nech jm = c[2]
+    nech co = získej(přímé, jm)
+    pokud co == nic zároveň není jm v vestavěné pak
+        co = získej(přímé_bez, jm)
+    konec
+    pokud co == nic pak
+        vrať nic
+    konec
+    pokud co[1] != délka(u[3]) - 1 pak
+        vrať nic
+    konec
+    nech h = z
+    dokud není h[7]
+        pokud jm v h[3] nebo jm v h[2] pak
+            vrať nic
+        konec
+        h = h[0]
+    konec
+    vrať jm v h[1].g nebo jm v h[8] nebo jm v h[1].cizí nebo jm v h[1].aliasy ? nic : co[0]
+konec
+
+funkce _přepsaná(u, v)
+    pokud u == nic pak
+        vrať
+    konec
+    nech t = u[0]
+    pokud t == "hodnota" nebo t == "jmeno" pak
+        vrať
+    konec
+    pokud t == "nech" nebo t == "prokazdy" pak
+        pro každý j v (u[4] == nic ? [] : u[4])
+            v[j] = získej(v, j, 0) + 1
+        konec
+    jinak pokud t == "pro" nebo t == "fdecl" nebo t == "trida" nebo (t == "zkus" zároveň u[2] != nic) pak
+        v[u[2]] = získej(v, u[2], 0) + 1
+    jinak pokud t == "prirad" nebo t == "priop" pak
+        pro každý c v u[3][:-1]
+            pokud c[0] == "jmeno" pak
+                v[c[2]] = získej(v, c[2], 0) + 1
+            konec
+        konec
+    jinak pokud t == "funkce" zároveň u[5] != nic pak
+        pro každý par v u[5]
+            v[par[0]] = získej(v, par[0], 0) + 1
+            _přepsaná(par[1], v)
+        konec
+    konec
+    pro každý x v u[3]
+        _přepsaná(x, v)
+    konec
+konec
+
+funkce najdi_pevné(s)
+    nech v = {}
+    nech pevné = {}
+    _přepsaná(s, v)
+    pro každý u v s[3]
+        pokud u[0] == "fdecl" pak
+            nech par = u[3][0][5]
+            pokud v[u[2]] == 1 zároveň není některý(par, p => p[1] != nic nebo p[2]) pak
+                pevné[u[2]] = [štítek(), délka(par), mapuj(par, p => nic), nic, nepravda, u[3][0], tělo_k_vložení(u[3][0])]
+            konec
+        konec
+    konec
+    vrať pevné
+konec
+
+funkce pevná_funkce(z, u)
+    nech c = u[3][0]
+    pokud c[0] != "jmeno" pak
+        vrať nic
+    konec
+    nech r = získej(z[1].pevné, c[2])
+    pokud r == nic pak
+        vrať nic
+    konec
+    vrať r[1] == délka(u[3]) - 1 ? r : nic
+konec
+
+nech VLOŽITELNÉ = {
+    hodnota: 1, jmeno: 1, op: 1, minus: 1, ternar: 1, index: 1, pole: 1, volani: 1, zaroven: 1, nebo: 1, neni: 1
+}
+nech vkládám = []
+nech vložených = 0
+
+funkce velikost_výrazu(u)
+    pokud u == nic pak
+        vrať 1000
+    konec
+    pokud není u[0] v VLOŽITELNÉ pak
+        vrať 1000
+    konec
+    nech n = 1
+    pro každý x v u[3]
+        n += velikost_výrazu(x)
+    konec
+    vrať n
+konec
+
+funkce jako_výraz(p, i)
+    pokud i >= délka(p) pak
+        vrať nic
+    konec
+    nech u = p[i]
+    pokud u[0] == "vrat" pak
+        vrať u[3][0]
+    konec
+    pokud u[0] != "pokud" pak
+        vrať nic
+    konec
+    nech ano = jako_výraz(u[3][1][3], 0)
+    nech ne = u[3][2] == nic ? jako_výraz(p, i + 1) : jako_výraz(u[3][2][3], 0)
+    pokud ano == nic nebo ne == nic pak
+        vrať nic
+    konec
+    vrať U("ternar", u[1], nic, [u[3][0], ano, ne])
+konec
+
+funkce tělo_k_vložení(f)
+    nech v = jako_výraz(f[3][0][3], 0)
+    pokud v == nic pak
+        vrať nic
+    konec
+    vrať velikost_výrazu(v) <= 26 ? v : nic
+konec
+
+funkce dosaď(u, čím)
+    pokud u[0] == "jmeno" pak
+        vrať získej(čím, u[2], u)
+    konec
+    nech v = u[:]
+    v[3] = mapuj(u[3], x => dosaď(x, čím))
+    vrať v
+konec
+
+funkce nepřekryté(z, u, par)
+    pokud u[0] == "jmeno" pak
+        pokud některý(par, p => p[0] == u[2]) pak
+            vrať pravda
+        konec
+        nech h = z
+        dokud h != nic
+            pokud u[2] v h[3] nebo u[2] v h[2] pak
+                vrať nepravda
+            konec
+            h = h[0]
+        konec
+        vrať pravda
+    konec
+    vrať všechny(u[3], x => nepřekryté(z, x, par))
+konec
+
+funkce dá_se_vložit(z, r)
+    pokud r[6] == nic nebo délka(vkládám) >= 2 pak
+        vrať nepravda
+    konec
+    pokud některý(vkládám, v => v[0] == r[0]) pak
+        vrať nepravda
+    konec
+    vrať nepřekryté(z, r[6], r[5][5])
+konec
+
+funkce vlož_volání(z, u, r)
+    nech a = u[3]
+    nech par = r[5][5]
+    nech čím = {}
+    nech místa = []
+    nech nová = {}
+    pro každý i, p v par
+        nech x = a[i + 1]
+        pokud p[3] == nic zároveň počká(z, x) pak
+            čím[p[0]] = x
+        jinak
+            nech dr = vynuť(z, popis_typu(p[3], "parametr", p[0]), u[1], výraz_s(z, x))
+            nech t = dočasná(z)
+            nech t2 = 0
+            přidej(místa, t)
+            pokud dr == "d" pak
+                erbp("f2 0f 11", 0, t)
+            jinak pokud dr v V_RAX pak
+                erbp("48 89", 0, t)
+            jinak
+                t2 = dočasná(z)
+                přidej(místa, t2)
+                ulož_holé(t, t2, dr)
+            konec
+            vložených += 1
+            nech jm = "#v" + vložených
+            nová[jm] = [t, nepravda, nepravda, pravda, dr, t2, nic]
+            čím[p[0]] = U("jmeno", x[1], jm, [])
+        konec
+    konec
+    pro každý jm, v v nová
+        z[2][jm] = v
+        z[3][jm] = v
+    konec
+    přidej(vkládám, [r[0], u[1]])
+    přidej(vložené_řádky, u[1])
+    nech dr = výraz_s(z, dosaď(r[6], čím))
+    dr = vynuť(z, popis_typu(r[5][7], "výsledek funkce", a[0][2]), r[6][1], dr)
+    odeber(vkládám)
+    odeber(vložené_řádky)
+    pro každý jm v klíče(nová)
+        smaž(z[2], jm)
+        smaž(z[3], jm)
+    konec
+    pro každý x v místa
+        uvolni(z, x)
+    konec
+    vrať dr
+konec
+
+funkce volej_pevnou(z, u, r)
+    nech a = u[3]
+    nech ř = u[1]
+    nech g = glob(z, a[0][2])
+    nech chybí = štítek()
+    ram(g[0], "48 8b 05")
+    e("48 85 c0")
+    skoč_když("0f 84", chybí)
+    studený(chybí, "neznam", a[0][2], nic, ř)
+    pokud dá_se_vložit(z, r) pak
+        vrať vlož_volání(z, u, r)
+    konec
+    pro každý i, k v r[2]
+        nech p = r[5][5][i]
+        převeď(vynuť(z, popis_typu(p[3], "parametr", p[0]), ř, výraz_s(z, a[i + 1])), k, ř)
+        tlač_druh(k)
+    konec
+    ram(g[0], "48 8b 05")
+    eo("e8", O_KÓD, r[0])
+    poznač_řádek(ř)
+    odstraň(r[1])
+    vrať r[3]
+konec
+
+funkce tlač_druh(k)
+    e(k == "d" ? "48 83 ec 08 f2 0f 11 04 24" : "50")
+konec
+
 funkce _v_volani(z, u)
     nech a = u[3]
     nech n = délka(a) - 1
     pokud a[0][0] == "jmeno" zároveň a[0][2][:2] == "__" pak
         _zvláštní(z, u, a[0][2][2:])
+        vrať
+    konec
+    nech přímá = přímá_funkce(z, u)
+    pokud přímá != nic pak
+        _zvláštní(z, u, přímá)
+        vrať
+    konec
+    nech pevná = pevná_funkce(z, u)
+    pokud pevná != nic pak
+        zabal(volej_pevnou(z, u, pevná))
         vrať
     konec
     výraz_(z, a[0])
@@ -774,6 +1384,99 @@ konec
 
 nech š_tabulka = nic
 nech složka_vkládání = ""
+
+funkce rychlé(z, u, jm)
+    nech a = u[3]
+    nech ř = u[1]
+    nech n = délka(a) - 1
+    pokud není (jm v RYCHLÉ) pak
+        vrať nic
+    konec
+    pokud RYCHLÉ[jm] != n pak
+        vrať nic
+    konec
+    nech pomalu = štítek()
+    nech hotovo = štítek()
+    funkce je_seznam()
+        e("a8 01")
+        skoč_když("0f 85", pomalu)
+        e("48 83 f8 10")
+        skoč_když("0f 82", pomalu)
+        e("80 38 04")
+        skoč_když("0f 85", pomalu)
+    konec
+    pokud jm == "delka" pak
+        výraz_(z, a[1])
+        je_seznam()
+        e("48 8b 40 08 48 8d 44 00 01")
+        tady(hotovo)
+        studený(pomalu, "f", funkce()
+            přidej(K, 0x50)
+            rtn("p_delka", ř)
+            skoč(hotovo)
+        konec, nic, nic)
+        vrať "C"
+    konec
+    pokud jm == "pridej" pak
+        dva(z, a[1], a[2])
+        je_seznam()
+        e("48 8b 50 08 48 3b 50 10")
+        skoč_když("0f 8d", pomalu)
+        e("4c 8b 40 18 49 89 4c d0 10 48 ff 40 08")
+        tady(hotovo)
+        emov(0, 2)
+        studený(pomalu, "f", funkce()
+            e("50 51")
+            rtn("p_pridej", ř)
+            skoč(hotovo)
+        konec, nic, nic)
+        vrať "T"
+    konec
+    nech dr = výraz_s(z, a[1])
+    nech celá_ = jm == "dolu" nebo jm == "nahoru" nebo jm == "cele"
+    pokud celá_ pak
+        pokud dr != "d" pak
+            e("a8 01")
+            skoč_když("0f 85", hotovo)
+        konec
+    konec
+    na_holé(0, dr, ř, pomalu)
+    pokud celá_ pak
+        e("f2 48 0f 2c d0")
+        pokud jm != "cele" pak
+            nech dobře = štítek()
+            e("0f 57 c9 f2 48 0f 2a ca 66 0f 2e c8")
+            skoč_když(jm == "dolu" ? "0f 86" : "0f 83", dobře)
+            e(jm == "dolu" ? "48 ff ca" : "48 ff c2")
+            tady(dobře)
+        konec
+        e("48 01 d2")
+        skoč_když("0f 80", pomalu)
+        e("48 8d 42 01")
+    jinak pokud jm == "odmocnina" pak
+        e("0f 57 c9 66 0f 2e c1")
+        skoč_když("0f 82", pomalu)
+        e("f2 0f 51 c0")
+    jinak
+        e("66 48 0f 7e c2 48 d1 e2 48 c1 ea 35 81 fa 3d 04 00 00")
+        skoč_když("0f 83", pomalu)
+        e("48 83 ec 08 f2 0f 11 04 24 dd 04 24")
+        e(jm == "sin" ? "d9 fe" : "d9 ff")
+        e("dd 1c 24 f2 0f 10 04 24 48 83 c4 08")
+    konec
+    tady(hotovo)
+    studený(pomalu, "f", funkce()
+        zabal(dr)
+        přidej(K, 0x50)
+        rtn("p_" + jm, ř)
+        pokud není celá_ pak
+            e("f2 0f 10 40 08")
+        konec
+        skoč(hotovo)
+    konec, nic, nic)
+    vrať celá_ ? "I" : "d"
+konec
+nech RYCHLÉ = {delka: 1, pridej: 2, dolu: 1, nahoru: 1, cele: 1, odmocnina: 1, sin: 1, cos: 1}
 
 funkce _zvláštní(z, u, jm)
     nech a = u[3]
@@ -795,6 +1498,11 @@ funkce _zvláštní(z, u, jm)
     pokud rf["p_" + jm][1] != n pak
         potíž(u[1], "__" + jm + " chce argumentů: " + rf["p_" + jm][1])
     konec
+    nech dr = rychlé(z, u, jm)
+    pokud dr != nic pak
+        zabal(dr)
+        vrať
+    konec
     pro i od 1 do n
         výraz_(z, a[i])
         přidej(K, 0x50)
@@ -807,7 +1515,8 @@ funkce _v_metoda(z, u)
     nech n = délka(a) - 1
     nech g = modulové(z, u)
     pokud g != nic pak
-        ram(g[0], "ff 35")
+        čti_glob(g)
+        přidej(K, 0x50)
         pro i od 1 do n
             výraz_(z, a[i])
             přidej(K, 0x50)
@@ -819,23 +1528,56 @@ funkce _v_metoda(z, u)
         výraz_(z, x)
         přidej(K, 0x50)
     konec
-    e32("ff b4 24", 8 * n)
-    tlač_text(u[2])
+    nech hledat = štítek()
+    nech paměť = bss
+    bss += 32
+    e32("48 8b 84 24", 8 * n)
+    nech po = štítek()
+    eo("48 8d 15", O_BSS, paměť)
+    pokud soubor_č >= 0 pak
+        e("a8 01")
+        skoč_když("0f 85", hledat)
+        e("48 83 f8 10")
+        skoč_když("0f 82", hledat)
+        e("80 38 08")
+        skoč_když("0f 85", hledat)
+        e("4c 8b 40 08 4c 3b 02")
+        skoč_když("0f 85", hledat)
+        ram(rg["verze_metod"][0], "4c 8b 05")
+        e("4c 3b 42 10")
+        skoč_když("0f 85", hledat)
+        e("48 8b 42 08")
+    jinak
+        rt("~metoda")
+        skoč_když("0f 82", hledat)
+    konec
+    emov(1, n + 1)
+    e("ff 52 18")
+    poznač_řádek(u[1])
+    tady(po)
+    odstraň(n + 1)
     nech v = získej(vestavěné, u[2])
     pokud v == nic pak
         v = získej(vestavěné_bez, u[2])
     konec
-    pokud v == nic pak
-        e("6a 00")
-    jinak
-        ram(v[0], "ff 35")
-    konec
-    rtn("najdi_metodu", u[1])
-    emov(1, n)
-    ram(rg["ma_toto"][0], "48 03 0d")
-    ram(odkaz_volej, "e8")
-    poznač_řádek(u[1])
-    odstraň(n + 1)
+    studený(hledat, "f", funkce()
+        přidej(K, 0x50)
+        tlač_text(u[2])
+        pokud v == nic pak
+            e("6a 00")
+        jinak
+            ram(v[0], "ff 35")
+        konec
+        eo("48 8d 05", O_BSS, paměť)
+        přidej(K, 0x50)
+        tlač_číslo(n + 1)
+        rtn("najdi_metodu_k", u[1])
+        emov(1, n)
+        ram(rg["ma_toto"][0], "48 03 0d")
+        ram(odkaz_volej, "e8")
+        poznač_řádek(u[1])
+        skoč(po)
+    konec, nic, nic)
 konec
 
 funkce _v_rodic(z, u)
@@ -876,6 +1618,1909 @@ nech VÝRAZY = {
     metoda: _v_metoda, rodic: _v_rodic, funkce: _v_funkce
 }
 
+konst ČÍSELNÉ = "dINC"
+konst CELÉ_DRUHY = "IC"
+konst V_RAX = "TICL"
+nech DRUHY_PRIMITIV = {
+    sin: "d", cos: "d", tan: "d", atan2: "d", exp: "d", ln: "d", odmocnina: "d",
+    delka: "C", dolu: "I", nahoru: "I", cele: "I", nahodne: "I", kod: "C", delka_bajtu: "C",
+    znaky: "L", bajty: "L", klice: "L"
+}
+
+funkce spojený_druh(a, b)
+    pokud a == nic nebo a == b pak
+        vrať b
+    konec
+    pokud b == nic pak
+        vrať a
+    konec
+    pokud a v CELÉ_DRUHY zároveň b v CELÉ_DRUHY pak
+        vrať "I"
+    konec
+    pokud a v ČÍSELNÉ zároveň b v ČÍSELNÉ pak
+        vrať "N"
+    konec
+    vrať a v V_RAX zároveň b v V_RAX ? "T" : "S"
+konec
+
+funkce druh_op(op, a, b, kb)
+    pokud a == nic nebo b == nic pak
+        vrať nic
+    konec
+    nech čísla = a v ČÍSELNÉ zároveň b v ČÍSELNÉ
+    vyber op
+        případ "+", "-", "*"
+            pokud čísla pak
+                vrať a == "d" nebo b == "d" ? "d" : (a v CELÉ_DRUHY zároveň b v CELÉ_DRUHY ? "I" : "N")
+            konec
+            vrať a == "d" zároveň op != "+" ? "d" : "S"
+        případ "/"
+            pokud čísla pak
+                vrať a == "d" nebo b == "d" ? "d" : "N"
+            konec
+            vrať a == "d" ? "d" : "S"
+        případ "//"
+            vrať "I"
+        případ "%"
+            vrať a v CELÉ_DRUHY zároveň b v CELÉ_DRUHY ? (b == "C" ? "C" : "I") : "N"
+    konec
+    pokud kb == 2 zároveň (a == "d" nebo a v CELÉ_DRUHY) pak
+        vrať a == "d" ? "d" : "I"
+    konec
+    vrať "N"
+konec
+
+nech DÁVÁ_SEZNAM = {nový_seznam: 1, rozsah: 1, mapuj: 1, filtruj: 1, seřaď: 1, rozděl: 1, řádky: 1, hodnoty: 1, dvojice: 1}
+
+funkce je_vestavěná(z, jm)
+    pokud není jm v vestavěné pak
+        vrať nepravda
+    konec
+    nech h = z
+    dokud není h[7]
+        pokud jm v h[3] nebo jm v h[2] pak
+            vrať nepravda
+        konec
+        h = h[0]
+    konec
+    vrať není (jm v h[1].g nebo jm v h[8] nebo jm v h[1].cizí nebo jm v h[1].aliasy) zároveň není z[1].knihovna
+konec
+
+nech druhy_z = nic
+
+funkce druh_výrazu(u, kdo)
+    nech a = u[3]
+    vyber u[0]
+        případ "hodnota"
+            vrať druh(u[7]) == "číslo" ? (__je_des(u[7]) ? "d" : (je_malé(u) ? "C" : "I")) : "T"
+        případ "seznam"
+            vrať "L"
+        případ "jmeno"
+            vrať kdo(u)
+        případ "op"
+            pokud u[2] v OPERACE pak
+                vrať druh_op(u[2], druh_výrazu(a[0], kdo), druh_výrazu(a[1], kdo), je_malé(a[1]) ? a[1][7] : nic)
+            konec
+        případ "minus"
+            nech d = druh_výrazu(a[0], kdo)
+            vrať je_malé(a[0]) ? "C" : (d == nic ? nic : (d == "C" ? "I" : (d v "STL" ? "N" : d)))
+        případ "ternar"
+            vrať spojený_druh(druh_výrazu(a[1], kdo), druh_výrazu(a[2], kdo))
+        případ "volani"
+            pokud a[0][0] == "jmeno" pak
+                pokud a[0][2][:2] == "__" pak
+                    vrať získej(DRUHY_PRIMITIV, a[0][2][2:], "T")
+                konec
+                nech pevná = pevná_funkce(druhy_z, u)
+                pokud pevná != nic pak
+                    vrať pevná[3]
+                konec
+                nech přímá = přímá_funkce(druhy_z, u)
+                pokud přímá != nic pak
+                    vrať získej(DRUHY_PRIMITIV, přímá, "T")
+                konec
+                pokud a[0][2] v DÁVÁ_SEZNAM pak
+                    vrať je_vestavěná(druhy_z, a[0][2]) ? "L" : "T"
+                konec
+            konec
+    konec
+    vrať "T"
+konec
+
+funkce _zápisy(u, zápisy, špatná)
+    pokud u == nic pak
+        vrať
+    konec
+    nech a = u[3]
+    vyber u[0]
+        případ "hodnota", "funkce"
+            vrať
+        případ "jmeno"
+            pokud není u[2] v zápisy pak
+                špatná[u[2]] = pravda
+            konec
+        případ "nech", "prirad"
+            nech nech_ = u[0] == "nech"
+            nech h = a[-1]
+            _zápisy(h, zápisy, špatná)
+            nech cíle = nech_ ? u[4] : a[:-1]
+            nech po_jednom = h[0] == "seznam" zároveň délka(h[3]) == délka(cíle) zároveň délka(cíle) > 1
+            pro každý i, c v cíle
+                nech co = délka(cíle) == 1 ? h : (po_jednom ? h[3][i] : "T")
+                pokud nech_ pak
+                    pokud není c v zápisy pak
+                        zápisy[c] = []
+                    konec
+                    přidej(zápisy[c], co)
+                jinak pokud c[0] == "jmeno" pak
+                    _zápisy(c, zápisy, špatná)
+                    pokud c[2] v zápisy pak
+                        přidej(zápisy[c[2]], co)
+                    konec
+                jinak
+                    _zápisy(c, zápisy, špatná)
+                konec
+            konec
+        případ "priop"
+            _zápisy(a[0], zápisy, špatná)
+            _zápisy(a[1], zápisy, špatná)
+            pokud a[0][0] == "jmeno" zároveň a[0][2] v zápisy pak
+                přidej(zápisy[a[0][2]], U("op", u[1], u[2], a))
+            konec
+        případ "pro"
+            pro každý x v a[:3]
+                _zápisy(x, zápisy, špatná)
+            konec
+            pokud není u[2] v zápisy pak
+                zápisy[u[2]] = []
+            konec
+            přidej(zápisy[u[2]], U("pro", u[1], nic, a[:3]))
+            _zápisy(a[3], zápisy, špatná)
+        případ "prokazdy"
+            _zápisy(a[0], zápisy, špatná)
+            pro každý j v u[4]
+                zápisy[j] = získej(zápisy, j, []) + ["T"]
+            konec
+            _zápisy(a[1], zápisy, špatná)
+        případ "zkus", "fdecl", "trida"
+            pokud u[2] != nic pak
+                zápisy[u[2]] = získej(zápisy, u[2], []) + ["T"]
+            konec
+            pokud u[0] == "zkus" pak
+                pro každý x v a
+                    _zápisy(x, zápisy, špatná)
+                konec
+            jinak pokud u[0] == "trida" pak
+                _zápisy(a[0], zápisy, špatná)
+            konec
+        jinak
+            pro každý x v a
+                _zápisy(x, zápisy, špatná)
+            konec
+    konec
+konec
+
+funkce malý_krok(k)
+    pokud k[0] == "minus" pak
+        k = k[3][0]
+    konec
+    vrať je_malé(k) zároveň k[7] <= 1000 zároveň k[7] >= -1000
+konec
+
+funkce odhadni_druhy(n, u, dekl, vnořené, vstup = nic, navíc = {})
+    nech j = jednotka(n, u, dekl, vnořené, navíc)
+    pro každý i, p v u[5]
+        pokud p[0] v j.typy pak
+            pokračuj
+        konec
+        j.zápisy[p[0]][0] = vstup == nic ? "T" : vstup[i]
+        pokud vstup == nic pak
+            j.v[p[0]] = "T"
+        konec
+    konec
+    dopočítej(j)
+    nech v = j.v
+    pro každý jm v klíče(v)
+        v[jm] = v[jm] == nic ? "T" : v[jm]
+    konec
+    vrať v
+konec
+
+funkce jednotka(z, u, dekl, vnořené, navíc = {})
+    nech typy = typy_funkce(u)
+    nech j = {typy: typy, z: z, u: u, zápisy: {}, v: {}, volání: [], výsledky: [], pevná: nic}
+    nech špatná = {}
+    nech zápisy = j.zápisy
+    pro každý p v u[5]
+        zápisy[p[0]] = [nic]
+    konec
+    pro každý jm, d v navíc
+        zápisy[jm] = [d]
+    konec
+    _zápisy(u[3][0], zápisy, špatná)
+    pro každý jm, s v zápisy
+        pokud jm v dekl pak
+            j.v[jm] = jm v vnořené nebo jm v špatná ? "T" : nic
+            pokud jm v typy pak
+                zápisy[jm] = [j.v[jm] == nic ? druh_typu(typy[jm]) : "T"]
+            konec
+        konec
+    konec
+    vrať j
+konec
+
+funkce druh_cizího(z, jm)
+    nech typ = získej(z[1].typy, jm)
+    pokud typ == nic nebo z[1].ukázka pak
+        vrať "S"
+    konec
+    nech h = z
+    dokud h != nic
+        pokud jm v h[2] nebo jm v h[3] pak
+            vrať "S"
+        konec
+        h = h[0]
+    konec
+    nech d = druh_typu(typ)
+    vrať d == "T" nebo d == "N" ? "S" : d
+konec
+
+funkce dopočítej(j)
+    druhy_z = j.z
+    nech v = j.v
+    nech jiné = nepravda
+    funkce kdo(q) vrať q[2] v v ? v[q[2]] : druh_cizího(j.z, q[2]) konec
+    j.kdo = kdo
+    nech změna = pravda
+    dokud změna
+        změna = nepravda
+        pro každý jm, s v j.zápisy
+            pokud jm v v pak
+                nech d = v[jm]
+                pokud d != "T" zároveň d != "S" pak
+                    pro každý co v s
+                        nech n = nic
+                        pokud co == nic pak
+                            pokračuj
+                        jinak pokud druh(co) == "text" pak
+                            n = co
+                        jinak pokud co[0] == "pro" pak
+                            nech od_ = druh_výrazu(co[3][0], kdo)
+                            nech krok_ = druh_výrazu(co[3][2], kdo)
+                            n = od_ == nic nebo krok_ == nic ? nic : (od_ v CELÉ_DRUHY zároveň krok_ v CELÉ_DRUHY ? "I" : "T")
+                            pokud n == "I" zároveň je_malé(co[3][0]) zároveň malý_krok(co[3][2]) pak
+                                n = "C"
+                            konec
+                        jinak
+                            n = druh_výrazu(co, kdo)
+                        konec
+                        d = spojený_druh(d, n)
+                    konec
+                    pokud d != v[jm] pak
+                        v[jm] = d
+                        změna = pravda
+                        jiné = pravda
+                    konec
+                konec
+            konec
+        konec
+    konec
+    vrať jiné
+konec
+
+funkce vrací_vždy(b)
+    pokud b == nic pak
+        vrať nepravda
+    konec
+    pokud délka(b[3]) == 0 pak
+        vrať nepravda
+    konec
+    nech u = b[3][-1]
+    pokud u[0] == "vrat" nebo u[0] == "vyhod" pak
+        vrať pravda
+    konec
+    vrať u[0] == "pokud" zároveň vrací_vždy(u[3][1]) zároveň vrací_vždy(u[3][2])
+konec
+
+funkce _jednotky(u, j, všechny_, pevné)
+    pokud u == nic pak
+        vrať
+    konec
+    nech t = u[0]
+    pokud t == "hodnota" pak
+        vrať
+    konec
+    pokud t == "jmeno" pak
+        pokud u[2] v pevné pak
+            pevné[u[2]][4] = pravda
+        konec
+        vrať
+    konec
+    pokud t == "funkce" pak
+        nech dekl = {}
+        nech vnořené = {}
+        pro každý p v u[5]
+            dekl[p[0]] = pravda
+            _sbírej(p[1], dekl, vnořené)
+        konec
+        _sbírej(u[3][0], dekl, vnořené)
+        nech k = jednotka([j.z, j.z[1], dekl, {}, {}, [], 0, nepravda], u, dekl, vnořené)
+        k.vnořené = vnořené
+        pro každý p v u[5]
+            pokud není p[0] v k.typy pak
+                k.zápisy[p[0]][0] = "T"
+            konec
+            _jednotky(p[1], k, všechny_, pevné)
+        konec
+        přidej(všechny_, k)
+        _jednotky(u[3][0], k, všechny_, pevné)
+        vrať
+    konec
+    nech a = u[3]
+    pokud t == "volani" pak
+        pokud a[0][0] == "jmeno" pak
+            nech r = získej(pevné, a[0][2])
+            pokud r != nic pak
+                pokud r[1] == délka(a) - 1 pak
+                    přidej(j.volání, [r, a])
+                    a = a[1:]
+                konec
+            konec
+        konec
+    jinak pokud t == "vrat" pak
+        přidej(j.výsledky, a[0])
+    konec
+    pro každý x v a
+        _jednotky(x, j, všechny_, pevné)
+    konec
+konec
+
+funkce druh_parametru(d) vrať d == "N" nebo d == "S" ? "T" : d konec
+
+funkce domluv_druhy(m, z, s, dekl, vnořené)
+    nech pevné = m.pevné
+    pokud délka(pevné) == 0 pak
+        vrať
+    konec
+    nech u = U("funkce", 0, nic, [s])
+    u[5] = []
+    nech hlavní = jednotka([nic, m, {}, {}, {}, [], 0, pravda, z[8]], u, dekl, vnořené)
+    nech všechny_ = [hlavní]
+    _jednotky(s, hlavní, všechny_, pevné)
+    pro každý j v všechny_
+        j.pevná = j.u[2] == nic ? nic : získej(pevné, j.u[2])
+        pokud j.pevná != nic pak
+            pokud j.pevná[5][1] == j.u[1] zároveň délka(j.pevná[5][5]) == délka(j.u[5]) pak
+                nech r = j.pevná
+                pro každý i, p v j.u[5]
+                    pokud p[3] != nic pak
+                        r[2][i] = p[0] v j.vnořené ? "T" : druh_parametru(druh_typu(p[3]))
+                        pokračuj
+                    konec
+                    r[2][i] = r[4] nebo m.jméno != "" nebo p[0] v j.vnořené ? "T" : nic
+                    j.zápisy[p[0]][0] = r[2][i]
+                konec
+                pokud j.u[7] != nic pak
+                    r[3] = druh_typu(j.u[7])
+                jinak pokud není vrací_vždy(j.u[3][0]) pak
+                    r[3] = "T"
+                konec
+            jinak
+                j.pevná = nic
+            konec
+        konec
+    konec
+    nech změna = pravda
+    dokud změna
+        změna = nepravda
+        pro každý j v všechny_
+            pokud j.pevná != nic pak
+                pro každý i, p v j.u[5]
+                    pokud p[3] == nic pak
+                        j.zápisy[p[0]][0] = druh_parametru(j.pevná[2][i])
+                    konec
+                konec
+            konec
+            pokud dopočítej(j) pak
+                změna = pravda
+            konec
+            pokud j.pevná != nic zároveň j.u[7] == nic pak
+                nech d = j.pevná[3]
+                pro každý x v j.výsledky
+                    d = spojený_druh(d, druh_výrazu(x, j.kdo))
+                konec
+                pokud d != j.pevná[3] pak
+                    j.pevná[3] = d
+                    změna = pravda
+                konec
+            konec
+            pro každý c v j.volání
+                nech r = c[0]
+                pro i od 0 do r[1] - 1
+                    pokud r[5][5][i][3] != nic pak
+                        pokračuj
+                    konec
+                    nech d = spojený_druh(r[2][i], druh_výrazu(c[1][i + 1], j.kdo))
+                    pokud d != r[2][i] pak
+                        r[2][i] = d
+                        změna = pravda
+                    konec
+                konec
+            konec
+        konec
+        pokud není změna pak
+            pro každý jm, r v pevné
+                pro každý i, d v r[2]
+                    pokud d == nic pak
+                        r[2][i] = "T"
+                        změna = pravda
+                    konec
+                konec
+            konec
+            pokud není změna pak
+                pro každý jm, r v pevné
+                    pokud r[3] == nic pak
+                        r[3] = "T"
+                        změna = pravda
+                    konec
+                konec
+            konec
+        konec
+    konec
+    dohotov_pevné(pevné)
+konec
+
+funkce dohotov_pevné(pevné)
+    pro každý jm, r v pevné
+        pokud r[5][7] != nic zároveň r[3] == nic pak
+            r[3] = druh_typu(r[5][7])
+        konec
+        r[2] = mapuj(r[2], d => d == nic ? "T" : druh_parametru(d))
+        r[3] = r[3] == nic ? "T" : r[3]
+    konec
+konec
+
+funkce zabal_holé(rovnou = nepravda)
+    pokud soubor_č < 0 nebo není rovnou pak
+        rt("~zabal")
+        vrať
+    konec
+    nech došlo = štítek()
+    nech zpět = štítek()
+    nech v = rg["volne"][0]
+    eo("48 8b 05", v[0], v[1] + 8)
+    e("48 85 c0")
+    skoč_když("0f 84", došlo)
+    e("48 8b 50 08")
+    eo("48 89 15", v[0], v[1] + 8)
+    e("48 c7 00 01 00 00 00 f2 0f 11 40 08")
+    tady(zpět)
+    studený(došlo, "f", funkce()
+        rt("~zabal")
+        skoč(zpět)
+    konec, nic, nic)
+konec
+
+funkce zabal(dr, rovnou = nepravda)
+    pokud dr == "d" pak
+        zabal_holé(rovnou)
+    jinak pokud dr == "N" nebo dr == "S" pak
+        nech š = štítek()
+        nech zpět = štítek()
+        e("48 85 c0")
+        skoč_když("0f 84", š)
+        tady(zpět)
+        studený(š, "f", funkce()
+            zabal_holé(rovnou)
+            skoč(zpět)
+        konec, nic, nic)
+    konec
+konec
+
+funkce do_b(dr)
+    pokud dr == "d" pak
+        e("66 0f 28 c8")
+    jinak
+        e("48 89 c1")
+        pokud dr == "N" nebo dr == "S" pak
+            e("66 0f 28 c8")
+        konec
+    konec
+    vrať dr
+konec
+
+funkce přímo_s(z, u)
+    pokud u[0] == "jmeno" pak
+        vrať čti_proměnnou(z, u, 1, pravda)
+    konec
+    pokud u[0] == "hodnota" pak
+        pokud druh(u[7]) == "číslo" pak
+            pokud __je_des(u[7]) pak
+                eo("f2 0f 10 0d", O_DATA, data_des(u[7]) + 8)
+                vrať "d"
+            konec
+            pokud není je_malé(u) pak
+                vrať nic
+            konec
+            emov(1, u[7] * 2 + 1)
+            vrať "C"
+        konec
+        vrať přímo_rcx(z, u) ? "T" : nic
+    konec
+    vrať nic
+konec
+
+funkce počká(z, a)
+    pokud a[0] == "hodnota" pak
+        vrať druh(a[7]) == "číslo"
+    konec
+    pokud a[0] == "jmeno" pak
+        nech p = najdi_místní(z, a[2])
+        pokud p != nic pak
+            vrať p[0] == "l" zároveň není p[1][1] zároveň p[1][3]
+        konec
+    konec
+    vrať nepravda
+konec
+
+funkce hned_b(z, u)
+    vrať u[0] == "jmeno" nebo u[0] == "hodnota"
+konec
+
+funkce dva_s(z, a, b, líně)
+    pokud není hned_b(z, b) pak
+        pokud počká(z, a) pak
+            nech db = do_b(výraz_op(z, b, líně))
+            vrať [výraz_s(z, a, líně), db]
+        konec
+    konec
+    nech da = nemění(b) ? výraz_op(z, a, líně) : výraz_s(z, a, líně)
+    nech db = přímo_s(z, b)
+    pokud db != nic pak
+        vrať [da, db]
+    konec
+    pokud da == "d" pak
+        e("48 83 ec 08 f2 0f 11 04 24")
+    jinak
+        pokud da == "N" nebo da == "S" pak
+            e("48 83 ec 08 f2 0f 11 04 24")
+        konec
+        přidej(K, 0x50)
+    konec
+    db = do_b(výraz_op(z, b, líně))
+    pokud da == "d" pak
+        e("f2 0f 10 04 24 48 83 c4 08")
+    jinak
+        přidej(K, 0x58)
+        pokud da == "N" nebo da == "S" pak
+            e("f2 0f 10 04 24 48 83 c4 08")
+        konec
+    konec
+    vrať [da, db]
+konec
+
+funkce jako_des(u)
+    vrať je_malé(u) ? U_hodnota(u[1], u[7] * 1.0) : u
+konec
+
+funkce kdo_teď(z)
+    druhy_z = z
+    vrať funkce(j)
+        nech p = najdi_místní(z, j[2])
+        vrať p == nic ? druh_cizího(z, j[2]) : (p[0] == "l" ? p[1][4] : "T")
+    konec
+konec
+
+funkce nemění(u)
+    vyber u[0]
+        případ "hodnota", "jmeno"
+            vrať pravda
+        případ "pole", "minus"
+            vrať nemění(u[3][0])
+        případ "index"
+            vrať nemění(u[3][0]) zároveň nemění(u[3][1])
+        případ "op"
+            vrať není přetěžuje zároveň nemění(u[3][0]) zároveň nemění(u[3][1])
+        jinak
+            vrať nepravda
+    konec
+konec
+
+funkce výraz_op(z, u, líně)
+    pokud u[0] == "pole" pak
+        pokud modulové(z, u) == nic pak
+            nech moje = moje_toto(z, u[3][0])
+            pokud moje == nic pak
+                výraz_(z, u[3][0])
+            konec
+            čti_vlastnost(u[2], u[1], pravda, moje)
+            vrať "T"
+        konec
+    konec
+    vrať výraz_s(z, u, líně)
+konec
+
+funkce výraz_s(z, u, líně = nepravda)
+    nech a = u[3]
+    vyber u[0]
+        případ "hodnota"
+            pokud druh(u[7]) == "číslo" pak
+                pokud __je_des(u[7]) pak
+                    eo("f2 0f 10 05", O_DATA, data_des(u[7]) + 8)
+                    vrať "d"
+                konec
+                výraz_(z, u)
+                vrať je_malé(u) ? "C" : "I"
+            konec
+        případ "jmeno"
+            vrať čti_proměnnou(z, u, 0, pravda)
+        případ "op"
+            pokud u[2] v OPERACE pak
+                vrať spočítej_op(z, u[2], u[1], a[0], a[1], líně)
+            konec
+        případ "minus"
+            pokud je_malé(a[0]) pak
+                emov(0, -a[0][7] * 2 + 1)
+                vrať "C"
+            konec
+            nech d = výraz_s(z, a[0], líně)
+            nech celé_ = štítek()
+            nech zpět = štítek()
+            pokud d == "N" nebo d == "S" pak
+                e("48 85 c0")
+                skoč_když("0f 85", celé_)
+            konec
+            pokud d == "d" nebo d == "N" nebo d == "S" pak
+                e("48 ba 00 00 00 00 00 00 00 80 66 48 0f 6e ca 66 0f 57 c1")
+                pokud d == "d" pak
+                    vrať d
+                konec
+                skoč(zpět)
+                tady(celé_)
+            konec
+            přidej(K, 0x50)
+            rtn("opacne", u[1])
+            tady(zpět)
+            vrať d v CELÉ_DRUHY ? "I" : "N"
+        případ "ternar"
+            nech kdo = kdo_teď(z)
+            nech cíl = spojený_druh(druh_výrazu(a[1], kdo), druh_výrazu(a[2], kdo))
+            nech ne = štítek()
+            nech konec_ = štítek()
+            podmínka(z, a[0], ne, nepravda)
+            převeď(výraz_s(z, a[1]), cíl)
+            skoč(konec_)
+            tady(ne)
+            převeď(výraz_s(z, a[2]), cíl)
+            tady(konec_)
+            vrať cíl
+        případ "volani"
+            nech pevná = pevná_funkce(z, u)
+            pokud pevná != nic pak
+                vrať volej_pevnou(z, u, pevná)
+            konec
+            pokud a[0][0] == "jmeno" pak
+                nech jm = a[0][2][:2] == "__" ? a[0][2][2:] : přímá_funkce(z, u)
+                pokud jm != nic pak
+                    nech dr = rychlé(z, u, jm)
+                    pokud dr != nic pak
+                        vrať dr
+                    konec
+                konec
+            konec
+            výraz_(z, u)
+            druhy_z = z
+            nech d = druh_výrazu(u, nic)
+            pokud d == "d" pak
+                e("f2 0f 10 40 08")
+            konec
+            vrať d
+    konec
+    výraz_(z, u)
+    vrať "T"
+konec
+
+funkce převeď(z_, na, ř = 0)
+    pokud z_ == na nebo (z_ v CELÉ_DRUHY zároveň na != "d" zároveň na != "C") pak
+        vrať
+    konec
+    pokud na == "L" zároveň z_ == "T" pak
+        vrať
+    konec
+    pokud na v "CL" pak
+        vyhoď "vnitřní chyba překladače: druh " + z_ + " místo " + na
+    konec
+    pokud na == "d" pak
+        na_holé(0, z_, ř, nic)
+        vrať
+    konec
+    pokud na v V_RAX pak
+        zabal(z_)
+    jinak pokud z_ == "d" pak
+        e("31 c0")
+    konec
+konec
+
+funkce na_holé(reg, dr, ř, jinam)
+    pokud dr == "d" pak
+        vrať
+    konec
+    nech strana = reg == 0 ? "a" : "b"
+    nech dál = štítek()
+    nech velké = jinam
+    pokud jinam == nic pak
+        velké = štítek()
+        studený(velké, "f", funkce()
+            rt("~velke_" + strana)
+            poznač_řádek(ř)
+            skoč(dál)
+        konec, nic, nic)
+    konec
+    pokud dr v CELÉ_DRUHY pak
+        pokud dr == "I" pak
+            e(reg == 0 ? "a8 01" : "f6 c1 01")
+            skoč_když("0f 84", velké)
+        konec
+        e(reg == 0 ? "48 89 c2 48 d1 fa 0f 57 c0 f2 48 0f 2a c2" : "48 89 ca 48 d1 fa 0f 57 c9 f2 48 0f 2a ca")
+    jinak
+        pokud dr != "T" pak
+            e(TEST[reg])
+            skoč_když("0f 84", dál)
+        konec
+        pokud soubor_č < 0 pak
+            rt("~des_" + strana)
+            skoč_když("0f 82", velké)
+        jinak
+            nech celé_ = štítek()
+            e(reg == 0 ? "a8 01" : "f6 c1 01")
+            skoč_když("0f 85", celé_)
+            e(reg == 0 ? "48 83 f8 10" : "48 83 f9 10")
+            skoč_když("0f 82", velké)
+            e(reg == 0 ? "80 38 01" : "80 39 01")
+            skoč_když("0f 85", velké)
+            e(reg == 0 ? "f2 0f 10 40 08" : "f2 0f 10 49 08")
+            studený(celé_, "f", funkce()
+                e(reg == 0 ? "48 89 c2 48 d1 fa 0f 57 c0 f2 48 0f 2a c2" : "48 89 ca 48 d1 fa 0f 57 c9 f2 48 0f 2a ca")
+                skoč(dál)
+            konec, nic, nic)
+        konec
+    konec
+    tady(dál)
+konec
+
+funkce obal_obě(da, db)
+    pokud da == "d" pak
+        e("31 c0")
+    konec
+    pokud db == "d" pak
+        e("31 c9")
+    konec
+    pokud není (da v V_RAX) nebo není (db v V_RAX) pak
+        rt("~obal2")
+    konec
+    e("50 51")
+konec
+
+nech SSE = {"+": "f2 0f 58 c1", "-": "f2 0f 5c c1", "*": "f2 0f 59 c1", "/": "f2 0f 5e c1"}
+
+funkce sse(op, ř, líně)
+    e(SSE[op])
+    pokud líně zároveň op != "/" pak
+        vrať
+    konec
+    nech š = štítek()
+    e("66 0f 28 d0 f2 0f 5c d2 66 0f 2e d2")
+    skoč_když("0f 8a", š)
+    studený(š, "f", funkce() rtn("prilis", ř) konec, nic, nic)
+konec
+
+funkce nula_b(š)
+    e("66 0f 57 d2 66 0f 2e ca")
+    skoč_když("0f 84", š)
+konec
+
+funkce spočítej_op(z, op, ř, ua, ub, líně)
+    nech kdo = kdo_teď(z)
+    pokud op == "^" zároveň je_malé(ub) pak
+        pokud ub[7] == 2 pak
+            nech d = výraz_s(z, ua)
+            pokud d == "d" nebo d v CELÉ_DRUHY pak
+                do_b(d)
+                vrať op_s("*", ř, d, d, nic, líně)
+            konec
+            zabal(d)
+            e("b9 05 00 00 00")
+            vrať op_s("^", ř, d, "C", 2, líně)
+        konec
+    konec
+    pokud op != "//" zároveň op != "%" zároveň op != "^" pak
+        pokud je_malé(ub) pak
+            pokud druh_výrazu(ua, kdo) == "d" pak
+                ub = jako_des(ub)
+            konec
+        jinak pokud je_malé(ua) pak
+            pokud druh_výrazu(ub, kdo) == "d" pak
+                ua = jako_des(ua)
+            konec
+        konec
+    konec
+    nech dd = dva_s(z, ua, ub, op == "+" nebo op == "-" nebo op == "*")
+    nech kb = je_malé(ub) nebo (ub[0] == "hodnota" zároveň __je_des(ub[7])) ? ub[7] : nic
+    vrať op_s(op, ř, dd[0], dd[1], kb, líně)
+konec
+
+funkce test_celých(da, db, kb, jinam)
+    pokud da == "C" zároveň db == "C" pak
+        vrať
+    konec
+    pokud db == "C" pak
+        e("a8 01")
+    jinak pokud da == "C" pak
+        e("f6 c1 01")
+    jinak
+        e("48 89 c2 48 21 ca f6 c2 01")
+    konec
+    skoč_když("0f 84", jinam)
+konec
+
+funkce op_s(op, ř, da, db, kb, líně)
+    nech dr = druh_op(op, da, db, kb)
+    nech čísla = da v ČÍSELNÉ zároveň db v ČÍSELNÉ
+    nech obecně = štítek()
+    nech zpět = štítek()
+    pokud op == "^" nebo ((op == "//" nebo op == "%") zároveň (da == "d" nebo db == "d")) pak
+        obal_obě(da, db)
+        rtn(OPERACE[op], ř)
+        vrať dr
+    konec
+    pokud op == "//" nebo op == "%" pak
+        děl_celá(op, ř, da, db, kb)
+        vrať dr
+    konec
+    pokud da == "d" nebo db == "d" pak
+        na_holé(0, da, ř, čísla ? nic : obecně)
+        na_holé(1, db, ř, čísla ? nic : obecně)
+        pokud op == "/" zároveň (kb == nic nebo kb == 0) pak
+            nula_b(obecně)
+        konec
+        sse(op, ř, líně zároveň dr == "d")
+        pokud dr != "d" pak
+            e("31 c0")
+        konec
+        tady(zpět)
+        studený(obecně, "f", funkce()
+            obal_obě(da, db)
+            rtn(OPERACE[op], ř)
+            pokud dr == "d" pak
+                e("f2 0f 10 40 08")
+            konec
+            skoč(zpět)
+        konec, nic, nic)
+        vrať dr
+    konec
+    nech pomalu = štítek()
+    nech jen_celá = da v CELÉ_DRUHY zároveň db v CELÉ_DRUHY
+    pokud op == "/" pak
+        test_celých(da, db, kb, pomalu)
+        e("49 89 c0 49 d1 f8 49 89 c9 49 d1 f9")
+        skoč_když("0f 84", obecně)
+        e("4d 89 c2 49 c1 fa 34 49 ff c2 49 83 fa 01")
+        skoč_když("0f 87", obecně)
+        e("0f 57 c0 f2 49 0f 2a c0 0f 57 c9 f2 49 0f 2a c9 f2 0f 5e c1")
+        e("f2 4c 0f 2c d0 4c 89 d2 49 0f af d1 4c 39 c2 4b 8d 44 12 01 74 02 31 c0")
+    jinak
+        test_celých(da, db, kb, pomalu)
+        pokud op == "+" pak
+            e("48 89 c2 48 ff ca 48 01 ca")
+        jinak pokud op == "-" pak
+            e("48 89 c2 48 29 ca")
+        jinak
+            e("48 89 c2 48 ff ca 49 89 c8 49 d1 f8 49 0f af d0")
+        konec
+        skoč_když("0f 80", obecně)
+        e(op == "+" ? "48 89 d0" : "48 8d 42 01")
+    konec
+    tady(zpět)
+    studený(pomalu, "f", funkce()
+        pokud není jen_celá pak
+            na_holé(0, da, ř, obecně)
+            na_holé(1, db, ř, obecně)
+            pokud op == "/" pak
+                nula_b(obecně)
+            konec
+            sse(op, ř, nepravda)
+            e("31 c0")
+            skoč(zpět)
+        konec
+        tady(obecně)
+        obal_obě(da, db)
+        rtn(OPERACE[op], ř)
+        skoč(zpět)
+    konec, nic, nic)
+    vrať dr
+konec
+
+funkce děl_celá(op, ř, da, db, kb)
+    nech obecně = štítek()
+    nech dlouze = štítek()
+    nech zpět = štítek()
+    nech podíl = op == "//"
+    test_celých(da, db, kb, obecně)
+    nech k = 0
+    pokud kb != nic pak
+        pokud není __je_des(kb) zároveň kb > 1 zároveň kb < 1000000000 pak
+            dokud 2 ^ k < kb
+                k += 1
+            konec
+        konec
+    konec
+    pokud k > 0 zároveň 2 ^ k == kb pak
+        pokud podíl pak
+            e("48 c1 f8")
+            přidej(K, k)
+            e("48 83 c8 01")
+        jinak
+            e32("48 25", kb * 2 - 1)
+        konec
+    jinak pokud k > 0 pak
+        e("49 89 c0 49 d1 f8 48 89 c2 48 c1 ea 21")
+        skoč_když("0f 85", dlouze)
+        e("49 b9")
+        do64(K, (2 ^ 64 - 1) // kb + 1)
+        e("4c 89 c0 49 f7 e1")
+        pokud podíl pak
+            e("48 8d 44 12 01")
+        jinak
+            e32("48 69 d2", kb)
+            e("49 29 d0 4b 8d 44 00 01")
+        konec
+    jinak
+        e("49 89 c0 49 d1 f8 49 89 c9 49 d1 f9")
+        skoč_když("0f 84", obecně)
+        e("4c 89 c2 4c 09 ca 48 c1 ea 20")
+        skoč_když("0f 85", dlouze)
+        e("44 89 c0 41 f7 f1")
+        e(podíl ? "48 8d 44 00 01" : "48 8d 44 12 01")
+    konec
+    tady(zpět)
+    studený(dlouze, "f", funkce()
+        e("49 89 c9 49 d1 f9 49 83 f9 ff")
+        skoč_když("0f 84", obecně)
+        e("4c 89 c0 48 99 49 f7 f9 48 85 d2 74 0e 49 89 d2 4d 31 ca 79 06 48 ff c8 4c 01 ca")
+        e(podíl ? "48 8d 44 00 01" : "48 8d 44 12 01")
+        skoč(zpět)
+        tady(obecně)
+        obal_obě(da, db)
+        rtn(OPERACE[op], ř)
+        skoč(zpět)
+    konec, nic, nic)
+konec
+
+nech SKOKY_D = {"<": ["82", "83"], ">": ["87", "86"], "<=": ["86", "87"], ">=": ["83", "82"], "==": ["84", "85"], "!=": ["85", "84"]}
+
+funkce srovnej_skok(z, u, š, kdy)
+    nech op = u[2]
+    nech ř = u[1]
+    nech ua = u[3][0]
+    nech ub = u[3][1]
+    nech rovnost = op == "==" nebo op == "!="
+    nech kdy_stejné = (op == "==") == kdy
+    nech kdo = kdo_teď(z)
+    pokud je_malé(ub) pak
+        pokud druh_výrazu(ua, kdo) == "d" pak
+            ub = jako_des(ub)
+        konec
+    jinak pokud je_malé(ua) pak
+        pokud druh_výrazu(ub, kdo) == "d" pak
+            ua = jako_des(ua)
+        konec
+    konec
+    nech dd = dva_s(z, ua, ub, nepravda)
+    nech da = dd[0]
+    nech db = dd[1]
+    nech kb = je_malé(ub) ? ub[7] : nic
+    nech zpět = štítek()
+    nech obecně = štítek()
+    nech skok_d = "0f " + SKOKY_D[op][kdy ? 0 : 1]
+
+    funkce obecný_kus()
+        tady(obecně)
+        pokud rovnost pak
+            obal_obě(da, db)
+            rtn("stejne", ř)
+            e("48 85 c0")
+            skoč_když(kdy_stejné ? "0f 85" : "0f 84", š)
+        jinak
+            pokud da v V_RAX zároveň db v V_RAX pak
+                tlač_číslo(SROVNÁNÍ[op][0])
+                e("50 51")
+            jinak
+                obal_obě(da, db)
+                e("48 83 c4 10")
+                tlač_číslo(SROVNÁNÍ[op][0])
+                e("50 51")
+            konec
+            rtn("srovnani", ř)
+            e("48 83 f8")
+            přidej(K, kdy ? 6 : 4)
+            skoč_když("0f 84", š)
+        konec
+        skoč(zpět)
+    konec
+
+    pokud da == "d" nebo db == "d" pak
+        nech čísla = da v ČÍSELNÉ zároveň db v ČÍSELNÉ
+        na_holé(0, da, ř, čísla ? nic : obecně)
+        na_holé(1, db, ř, čísla ? nic : obecně)
+        e("66 0f 2e c1")
+        skoč_když(skok_d, š)
+        tady(zpět)
+        pokud není čísla pak
+            studený(obecně, "f", obecný_kus, nic, nic)
+        konec
+        vrať
+    konec
+    nech pevné = ub[0] == "hodnota" zároveň (ub[7] == nic nebo druh(ub[7]) == "pravdivost")
+    nech holé = není (da v V_RAX zároveň db v V_RAX)
+    pokud rovnost zároveň (pevné nebo není holé) pak
+        e("48 39 c8")
+        skoč_když("0f 84", kdy_stejné ? š : zpět)
+        pokud pevné pak
+            pokud není kdy_stejné pak
+                skoč(š)
+            konec
+            tady(zpět)
+            vrať
+        konec
+    konec
+    nech pomalu = štítek()
+    test_celých(da, db, kb, pomalu)
+    pokud rovnost pak
+        pokud holé pak
+            e("48 39 c8")
+            skoč_když(kdy_stejné ? "0f 84" : "0f 85", š)
+        jinak pokud není kdy_stejné pak
+            skoč(š)
+        konec
+    jinak
+        e("48 39 c8")
+        skoč_když("0f " + SROVNÁNÍ[op][kdy ? 1 : 2], š)
+    konec
+    tady(zpět)
+    studený(pomalu, "f", funkce()
+        pokud není (da v CELÉ_DRUHY zároveň db v CELÉ_DRUHY) pak
+            na_holé(0, da, ř, obecně)
+            na_holé(1, db, ř, obecně)
+            e("66 0f 2e c1")
+            skoč_když(skok_d, š)
+            skoč(zpět)
+        konec
+        obecný_kus()
+    konec, nic, nic)
+konec
+
+funkce prvek_seznamu(pomalu, víme)
+    pokud není víme[0] pak
+        e("a8 01")
+        skoč_když("0f 85", pomalu)
+        e("48 83 f8 10")
+        skoč_když("0f 82", pomalu)
+        e("80 38 04")
+        skoč_když("0f 85", pomalu)
+    konec
+    e("48 89 ca 48 d1 fa")
+    pokud není víme[1] pak
+        skoč_když("0f 83", pomalu)
+    konec
+    e("48 3b 50 08")
+    skoč_když("0f 83", pomalu)
+    e("48 8b 40 18")
+konec
+
+funkce víme_o_prvku(z, co, index)
+    nech kdo = kdo_teď(z)
+    druhy_z = z
+    vrať [druh_výrazu(co, kdo) == "L", druh_výrazu(index, kdo) == "C"]
+konec
+
+funkce čti_prvek(ř, víme)
+    nech pomalu = štítek()
+    nech zpět = štítek()
+    prvek_seznamu(pomalu, víme)
+    e("48 8b 44 d0 10")
+    tady(zpět)
+    studený(pomalu, "f", funkce()
+        e("50 51")
+        rtn("cti_index", ř)
+        skoč(zpět)
+    konec, nic, nic)
+konec
+
+funkce ulož_prvek(t, ř, víme)
+    nech pomalu = štítek()
+    nech zpět = štítek()
+    prvek_seznamu(pomalu, víme)
+    erbp("4c 8b", 0, t)
+    e("4c 89 44 d0 10")
+    tady(zpět)
+    studený(pomalu, "f", funkce()
+        e("50 51")
+        erbp("ff", 6, t)
+        rtn("uloz_index", ř)
+        skoč(zpět)
+    konec, nic, nic)
+konec
+
+nech teď_rozvrh = nic
+
+nech TICHÉ_FUNKCE = {
+    sin: "d", cos: "d", tan: "d", odmocnina: "d", absolutní: "", nejmenší: "", největší: "", omez: "", zaokrouhli: "",
+    dolů: "C", nahoru: "C", celé: "C", délka: "C", náhodně: "", náhodné_celé: "C", čas: "d"
+}
+
+funkce je_vlastní(u) vrať u[0] == "pole" zároveň u[3][0][0] == "jmeno" zároveň u[3][0][2] == "toto" konec
+
+funkce _zápisy_vlastností(u, v)
+    pokud u == nic pak
+        vrať
+    konec
+    nech a = u[3]
+    pokud u[0] == "prirad" pak
+        nech h = a[-1]
+        pro každý i, c v a[:-1]
+            pokud je_vlastní(c) pak
+                nech co = délka(a) == 2 ? h : (h[0] == "seznam" zároveň délka(h[3]) == délka(a) - 1 ? h[3][i] : nic)
+                v[c[2]] = získej(v, c[2], [])
+                přidej(v[c[2]], co)
+            konec
+        konec
+    jinak pokud u[0] == "priop" pak
+        pokud je_vlastní(a[0]) pak
+            v[a[0][2]] = získej(v, a[0][2], [])
+            přidej(v[a[0][2]], U("op", u[1], u[2], a))
+        konec
+    konec
+    pro každý x v a
+        _zápisy_vlastností(x, v)
+    konec
+konec
+
+funkce _pořadí_vlastností(u, v, rodič_)
+    pokud u == nic pak
+        vrať
+    konec
+    pokud u[0] == "funkce" pak
+        vrať
+    konec
+    nech a = u[3]
+    pokud u[0] == "prirad" pak
+        _pořadí_vlastností(a[-1], v, rodič_)
+        pro každý c v a[:-1]
+            pokud je_vlastní(c) zároveň není c[2] v v pak
+                přidej(v, c[2])
+            konec
+        konec
+        vrať
+    konec
+    pro každý x v a
+        _pořadí_vlastností(x, v, rodič_)
+    konec
+    pokud u[0] == "rodic" zároveň u[2] == "vytvor" zároveň rodič_ != nic pak
+        pro každý jm v rodič_.pořadí
+            pokud není jm v v pak
+                přidej(v, jm)
+            konec
+        konec
+    konec
+konec
+
+funkce odhad_vlastnosti(u, des, typy)
+    pokud u == nic pak
+        vrať nic
+    konec
+    nech a = u[3]
+    vyber u[0]
+        případ "hodnota"
+            vrať druh(u[7]) == "číslo" zároveň __je_des(u[7]) ? "d" : "x"
+        případ "jmeno"
+            nech t = získej(typy, u[2])
+            vrať t == "desetinné" ? "d" : (t == nic nebo t == "číslo" ? nic : "x")
+        případ "pole"
+            vrať je_vlastní(u) zároveň u[2] v des ? "d" : nic
+        případ "minus"
+            vrať odhad_vlastnosti(a[0], des, typy)
+        případ "ternar"
+            nech p = odhad_vlastnosti(a[1], des, typy)
+            nech q = odhad_vlastnosti(a[2], des, typy)
+            vrať p == "x" nebo q == "x" ? "x" : (p == q ? p : nic)
+        případ "op"
+            nech p = odhad_vlastnosti(a[0], des, typy)
+            nech q = odhad_vlastnosti(a[1], des, typy)
+            pokud u[2] v ["+", "-", "*", "/"] zároveň (p == "d" nebo q == "d") pak
+                vrať "d"
+            konec
+            vrať u[2] v ["+", "-", "*", "/", "^", "%"] zároveň p != "x" ? nic : "x"
+        případ "volani"
+            pokud a[0][0] == "jmeno" pak
+                nech t = získej(TICHÉ_FUNKCE, a[0][2])
+                vrať t == "d" ? "d" : (t == "C" ? "x" : nic)
+            konec
+            vrať nic
+        případ "metoda", "index", "rodic", "rez"
+            vrať nic
+        jinak
+            vrať "x"
+    konec
+konec
+
+funkce rozvrhni_třídy(m, s)
+    nech rodiče = {}
+    pro každý c v s[3]
+        nech u = c
+        pokud u[0] == "blok" zároveň délka(u[3]) == 2 pak
+            pokud u[3][0][0] == "nech" zároveň u[3][1][0] == "trida" pak
+                rodiče[u[3][0][4][0]] = u[3][0][3][0]
+                u = u[3][1]
+            konec
+        konec
+        pokud u[0] == "trida" pak
+            nech r = rozvrh_třídy(m, u, rodiče)
+            pokud r != nic pak
+                m.rozvrhy[u[2]] = r
+            konec
+        konec
+    konec
+konec
+
+funkce rozvrh_třídy(m, u, rodiče)
+    nech a = u[3]
+    nech rodič_ = nic
+    pokud a[0] != nic pak
+        nech p = získej(rodiče, a[0][2])
+        rodič_ = p != nic zároveň p[0] == "jmeno" ? získej(m.rozvrhy, p[2]) : nic
+        pokud rodič_ == nic pak
+            vrať nic
+        konec
+    konec
+    nech pořadí = []
+    nech vytvoř_ = najdi_první(a[1:], c => c[0] == "fdecl" zároveň c[2] == "vytvor")
+    pokud vytvoř_ != nic pak
+        _pořadí_vlastností(vytvoř_[3][0][3][0], pořadí, rodič_)
+    jinak pokud rodič_ != nic pak
+        pořadí = rodič_.pořadí[:]
+    konec
+    pokud délka(pořadí) == 0 nebo délka(pořadí) > 200 pak
+        vrať nic
+    konec
+    nech zápisy = []
+    pro každý c v a[1:]
+        pokud c[0] == "fdecl" pak
+            nech v = {}
+            _zápisy_vlastností(c[3][0], v)
+            přidej(zápisy, [v, typy_funkce(c[3][0])])
+        konec
+    konec
+    pokud rodič_ != nic pak
+        přidej_všechny(zápisy, rodič_.zápisy)
+    konec
+    nech ne = {}
+    nech des = {}
+    nech znovu = pravda
+    dokud znovu
+        znovu = nepravda
+        des = {}
+        nech změna = pravda
+        dokud změna
+            změna = nepravda
+            pro každý zz v zápisy
+                pro každý jm, co v zz[0]
+                    pokud není (jm v des nebo jm v ne nebo jm v bez_hlídky) zároveň jm v pořadí pak
+                        pokud některý(co, x => odhad_vlastnosti(x, des, zz[1]) == "d") pak
+                            des[jm] = pravda
+                            změna = pravda
+                        konec
+                    konec
+                konec
+            konec
+        konec
+        pro každý zz v zápisy
+            pro každý jm, co v zz[0]
+                pokud jm v des pak
+                    pokud některý(co, x => odhad_vlastnosti(x, des, zz[1]) == "x") pak
+                        ne[jm] = pravda
+                        znovu = pravda
+                    konec
+                konec
+            konec
+        konec
+    konec
+    pokud délka(des) == 0 pak
+        vrať nic
+    konec
+    pro každý jm v klíče(des)
+        desetinné_vlastnosti[jm] = pravda
+    konec
+    zarovnej(D, 8)
+    nech kde = délka(D)
+    do64(D, délka(pořadí))
+    pro každý i, jm v pořadí
+        do64(D, i)
+        data64(O_DATA, 0)
+        do64(D, jm v des ? 1 : 0)
+    konec
+    nech oprav = délka(D_opravy) - délka(pořadí)
+    pro každý i, jm v pořadí
+        D_opravy[oprav + i][2] = data_text(jm)
+    konec
+    vrať {pořadí: pořadí, des: des, zápisy: zápisy, kde: kde}
+konec
+
+funkce tichá(z, u, s, počítá)
+    pokud u == nic pak
+        vrať pravda
+    konec
+    nech a = u[3]
+    nech t = u[0]
+    vyber t
+        případ "hodnota", "jmeno", "prerus", "pokracuj"
+            vrať pravda
+        případ "pole"
+            pokud modulové(z, u) != nic pak
+                vrať pravda
+            konec
+            pokud je_vlastní(u) pak
+                s.počty[u[2]] = získej(s.počty, u[2], 0) + 1
+                pokud není počítá pak
+                    s.jinak_[u[2]] = pravda
+                konec
+                vrať pravda
+            konec
+            s.cizí[u[2]] = pravda
+            vrať tichá(z, a[0], s, nepravda)
+        případ "op"
+            vrať tichá(z, a[0], s, pravda) zároveň tichá(z, a[1], s, pravda)
+        případ "minus"
+            vrať tichá(z, a[0], s, pravda)
+        případ "volani"
+            pokud a[0][0] != "jmeno" pak
+                vrať nepravda
+            konec
+            pokud není (a[0][2] v TICHÉ_FUNKCE) nebo není je_vestavěná(z, a[0][2]) pak
+                nech r = pevná_funkce(z, u)
+                pokud r == nic pak
+                    vrať nepravda
+                konec
+                pokud r[6] == nic pak
+                    vrať nepravda
+                konec
+                nech s2 = {počty: {}, cizí: {}, jinak_: {}, hloubka: s.hloubka + 1}
+                pokud s.hloubka > 3 pak
+                    vrať nepravda
+                konec
+                pokud není tichá(z, r[6], s2, nepravda) nebo délka(s2.cizí) > 0 nebo délka(s2.počty) > 0 pak
+                    vrať nepravda
+                konec
+            konec
+            pro každý x v a[1:]
+                pokud není tichá(z, x, s, nepravda) pak
+                    vrať nepravda
+                konec
+            konec
+            vrať pravda
+        případ "nech", "prirad", "priop", "pokud", "dokud", "opakuj", "pro", "prokazdy", "vyber", "blok", "vrat", "vyhod", "vyraz", "vypis"
+        případ "seznam", "slovnik", "slep", "ternar", "zaroven", "nebo", "neni", "obsahuje", "jetypu", "index", "rez"
+        jinak
+            vrať nepravda
+    konec
+    vrať všechny(a, x => tichá(z, x, s, nepravda))
+konec
+
+funkce _vlastnosti_v_proměnných(u, které)
+    pokud u == nic pak
+        vrať nic
+    konec
+    pokud je_vlastní(u) pak
+        pokud u[2] v které pak
+            vrať U("jmeno", u[1], "." + u[2], [])
+        konec
+    konec
+    pokud délka(u[3]) == 0 pak
+        vrať u
+    konec
+    nech v = u[:]
+    v[3] = mapuj(u[3], x => _vlastnosti_v_proměnných(x, které))
+    vrať v
+konec
+
+funkce _jen_s_desetinným(u, jm, kdo)
+    pokud u == nic pak
+        vrať pravda
+    konec
+    pokud u[0] == "jmeno" pak
+        vrať u[2] != jm
+    konec
+    nech a = u[3]
+    pokud u[0] == "op" pak
+        pokud a[0][0] == "jmeno" zároveň a[0][2] == jm pak
+            vrať u[2] v ["+", "-", "*", "/", "<", ">", "<=", ">="] zároveň druh_výrazu(a[1], kdo) == "d" zároveň _jen_s_desetinným(a[1], jm, kdo)
+        konec
+        pokud a[1][0] == "jmeno" zároveň a[1][2] == jm pak
+            vrať u[2] v ["+", "-", "*", "/", "<", ">", "<=", ">="] zároveň druh_výrazu(a[0], kdo) == "d" zároveň _jen_s_desetinným(a[0], jm, kdo)
+        konec
+    konec
+    vrať všechny(a, x => _jen_s_desetinným(x, jm, kdo))
+konec
+
+funkce připrav_rychlé(z, u, rozvrh)
+    nech par = u[5]
+    pokud přetěžuje nebo vlastní_rovnost nebo délka(par) == 0 nebo není z[7] pak
+        vrať nic
+    konec
+    pokud par[0][0] != "toto" nebo některý(par, p => p[2] nebo p[1] != nic) pak
+        vrať nic
+    konec
+    nech s = {počty: {}, cizí: {}, jinak_: {}, hloubka: 0}
+    pokud není tichá(z, u[3][0], s, nepravda) pak
+        vrať nic
+    konec
+    nech psáno = {}
+    _přepsaná(u, psáno)
+    pokud psáno["toto"] != 1 pak
+        vrať nic
+    konec
+    nech zápisy = {}
+    _zápisy_vlastností(u[3][0], zápisy)
+    nech dekl = {}
+    nech vnořené = {}
+    pro každý p v par
+        dekl[p[0]] = pravda
+    konec
+    _sbírej(u[3][0], dekl, vnořené)
+    nech druhy = {}
+    nech pořadí = {}
+    nech psané = {}
+    nech které = {}
+    pro každý i, jm v rozvrh.pořadí
+        pokud jm v s.počty zároveň není jm v s.cizí pak
+            pokud jm v rozvrh.des pak
+                které[jm] = "d"
+            jinak pokud není jm v zápisy zároveň není jm v s.jinak_ pak
+                které[jm] = "T"
+            konec
+            pořadí["." + jm] = i
+        konec
+    konec
+    nech u2 = nic
+    nech v = nic
+    nech j = nic
+    nech znovu = pravda
+    dokud znovu
+        znovu = nepravda
+        pokud není "d" v hodnoty(které) pak
+            vrať nic
+        konec
+        druhy = {}
+        psané = {}
+        nech dekl2 = kopie(dekl)
+        pro každý jm, d v které
+            druhy["." + jm] = d
+            dekl2["." + jm] = pravda
+            pokud jm v zápisy pak
+                psané["." + jm] = pravda
+            konec
+        konec
+        u2 = u[:]
+        u2[3] = [_vlastnosti_v_proměnných(u[3][0], které)]
+        nech vstup = mapuj(par, p => p[3] == "desetinné" zároveň psáno[p[0]] == 1 ? "d" : "T")
+        nech n = [z, z[1], dekl2, {}, {}, [], 0, nepravda]
+        v = odhadni_druhy(n, u2, dekl2, vnořené, vstup, druhy)
+        pro každý jm v klíče(které)
+            pokud které[jm] == "d" zároveň v["." + jm] != "d" pak
+                smaž(které, jm)
+                znovu = pravda
+            konec
+        konec
+        pokud není znovu pak
+            nech kdo = q => q[2] v v ? v[q[2]] : "S"
+            druhy_z = n
+            pro každý i, p v par
+                pokud i > 0 zároveň p[3] == nic zároveň psáno[p[0]] == 1 pak
+                    pokud _jen_s_desetinným(u2[3][0], p[0], kdo) pak
+                        vstup[i] = "d"
+                    konec
+                konec
+            konec
+            vrať {u: u2, druhy: druhy, psané: psané, pořadí: pořadí, vstup: vstup, kde: rozvrh.kde}
+        konec
+    konec
+konec
+
+funkce hlídka_rozvrhu(t, počet_, obecné, vstup_metody)
+    nech znovu = štítek()
+    nech ověřit = štítek()
+    e32("4c 8b 84 24", 8 * počet_)
+    e("41 f6 c0 01")
+    skoč_když("0f 85", obecné)
+    e("49 83 f8 10")
+    skoč_když("0f 82", obecné)
+    e("41 80 38 08")
+    skoč_když("0f 85", obecné)
+    tady(vstup_metody)
+    tady(znovu)
+    e32("4c 8b 84 24", 8 * počet_)
+    eo("48 8d 15", O_DATA, t.kde)
+    e("49 39 50 18")
+    skoč_když("0f 85", ověřit)
+    e("4d 8b 40 10 4d 8b 40 20")
+    pokud délka(t.psané) > 0 pak
+        pro každý jm v klíče(t.psané)
+            e32("49 8b 90", 24 + 16 * t.pořadí[jm])
+            e("81 3a 01 02 00 00")
+            skoč_když("0f 85", obecné)
+        konec
+    konec
+    nech poslední_d = -1
+    pro každý i, d v t.vstup
+        pokud d == "d" pak
+            poslední_d = i
+        konec
+    konec
+    pro každý i, d v t.vstup
+        pokud d == "d" zároveň i != poslední_d pak
+            nech dobře = štítek()
+            e32("48 8b 94 24", 8 * (počet_ - i))
+            e("f6 c2 01")
+            skoč_když("0f 85", dobře)
+            e("48 83 fa 10")
+            skoč_když("0f 82", obecné)
+            e("80 3a 01")
+            skoč_když("0f 85", obecné)
+            tady(dobře)
+        konec
+    konec
+    pro krok_ od 0 do 1
+        pro každý i, d v t.vstup
+            pokud d == "d" zároveň (i == poslední_d) == (krok_ == 0) pak
+                nech celé_ = štítek()
+                nech zpět = štítek()
+                nech m = 8 * (počet_ - i)
+                e32("48 8b 94 24", m)
+                e("f6 c2 01")
+                skoč_když("0f 85", celé_)
+                pokud krok_ == 0 pak
+                    e("48 83 fa 10")
+                    skoč_když("0f 82", obecné)
+                    e("80 3a 01")
+                    skoč_když("0f 85", obecné)
+                konec
+                e("48 8b 52 08")
+                e32("48 89 94 24", m)
+                tady(zpět)
+                studený(celé_, "f", funkce()
+                    e("48 d1 fa 0f 57 c0 f2 48 0f 2a c2")
+                    e32("f2 0f 11 84 24", m)
+                    skoč(zpět)
+                konec, nic, nic)
+            konec
+        konec
+    konec
+    studený(ověřit, "f", funkce()
+        e("41 81 78 04 c8 00 00 00")
+        skoč_když("0f 83", obecné)
+        e("50 41 50 52")
+        rtn("over_rozvrh", nic)
+        e("48 85 c0 58")
+        skoč_když("0f 84", obecné)
+        skoč(znovu)
+    konec, nic, nic)
+konec
+
+funkce moje_toto(z, u)
+    pokud z[15] == 0 nebo u[0] != "jmeno" pak
+        vrať nic
+    konec
+    vrať u[2] == "toto" ? [z[15], z[3]["toto"][0]] : nic
+konec
+
+funkce kolik_toto(u)
+    pokud u == nic pak
+        vrať 0
+    konec
+    pokud u[0] == "hodnota" nebo u[0] == "jmeno" nebo u[0] == "funkce" pak
+        vrať 0
+    konec
+    nech n = 0
+    pokud u[0] == "pole" pak
+        n = u[3][0][0] == "jmeno" zároveň u[3][0][2] == "toto" ? 1 : 0
+    konec
+    pro každý x v u[3]
+        n += kolik_toto(x)
+    konec
+    vrať n
+konec
+
+funkce připrav_toto(n, u, vnořené)
+    nech par = u[5]
+    pokud soubor_č < 0 nebo délka(par) == 0 pak
+        vrať
+    konec
+    pokud par[0][0] != "toto" nebo par[0][2] nebo "toto" v vnořené pak
+        vrať
+    konec
+    nech psáno = {}
+    _přepsaná(u[3][0], psáno)
+    pokud "toto" v psáno nebo kolik_toto(u[3][0]) < 2 pak
+        vrať
+    konec
+    nech kam = místo(n)
+    nech mám = štítek()
+    nech jiné = štítek()
+    nech není_to = štítek()
+    erbp("48 8b", 0, n[3]["toto"][0])
+    e("a8 01")
+    skoč_když("0f 85", není_to)
+    e("48 83 f8 10")
+    skoč_když("0f 82", není_to)
+    e("80 38 08")
+    skoč_když("0f 85", jiné)
+    e("48 8b 48 10")
+    tady(mám)
+    erbp("48 89", 1, kam)
+    studený(jiné, "f", funkce()
+        e("48 89 c1 80 38 05")
+        skoč_když("0f 84", mám)
+        tady(není_to)
+        zarovnej(D, 8)
+        nech prázdný = délka(D)
+        opakuj 4 krát
+            do64(D, 0)
+        konec
+        do64(D, 0)
+        do64(D, 0)
+        eo("48 8d 0d", O_DATA, prázdný)
+        eo("48 8d 15", O_DATA, prázdný)
+        e("48 89 51 20")
+        skoč(mám)
+    konec, nic, nic)
+    n[15] = kam
+konec
+
+funkce najdi_vlastnost(jm, pomalu, moje = nic, drž_objekt = nepravda)
+    nech paměť = bss
+    bss += 8
+    pokud moje != nic pak
+        nech sem = štítek()
+        erbp("48 8b", 1, moje[0])
+        eo("48 8b 15", O_BSS, paměť)
+        e("48 8b 49 20 48 3b 51 08")
+        skoč_když("0f 87", sem)
+        eo("4c 8d 05", O_DATA, data_text(jm))
+        e("48 8d 0c d1 4c 39 01")
+        skoč_když("0f 85", sem)
+        studený(sem, "f", funkce()
+            erbp("48 8b", 0, moje[1])
+            skoč(pomalu)
+        konec, nic, nic)
+        vrať paměť
+    konec
+    pokud soubor_č >= 0 pak
+        nech jiné = štítek()
+        nech mám = štítek()
+        pokud drž_objekt pak
+            e("49 89 c3")
+        konec
+        e("a8 01")
+        skoč_když("0f 85", pomalu)
+        e("48 83 f8 10")
+        skoč_když("0f 82", pomalu)
+        e("80 38 08")
+        skoč_když("0f 85", jiné)
+        e("48 8b 48 10")
+        tady(mám)
+        eo("48 8b 15", O_BSS, paměť)
+        e("48 8b 49 20 48 3b 51 08")
+        skoč_když("0f 87", pomalu)
+        eo("4c 8d 05", O_DATA, data_text(jm))
+        e("48 8d 0c d1 4c 39 01")
+        skoč_když("0f 85", pomalu)
+        studený(jiné, "f", funkce()
+            e("80 38 05")
+            skoč_když("0f 85", pomalu)
+            e("48 89 c1")
+            skoč(mám)
+        konec, nic, nic)
+        vrať paměť
+    konec
+    e("49 89 c3")
+    eo("48 8d 15", O_BSS, paměť)
+    eo("4c 8d 05", O_DATA, data_text(jm))
+    rt("~pole")
+    skoč_když("0f 82", pomalu)
+    vrať paměť
+konec
+
+funkce čti_vlastnost(jm, ř, jen_počítám = nepravda, moje = nic, kde = 0)
+    nech pomalu = štítek()
+    nech zpět = štítek()
+    nech paměť = najdi_vlastnost(jm, pomalu, moje)
+    e("48 8b 41 08")
+    pokud kde != 0 pak
+        erbp("48 89", 1, kde)
+    konec
+    pokud není jen_počítám pak
+        nech vlastní = štítek()
+        e("a8 01")
+        skoč_když("0f 85", zpět)
+        e("48 83 f8 10")
+        skoč_když("0f 82", zpět)
+        e("81 38 01 02 00 00")
+        skoč_když("0f 84", vlastní)
+        studený(vlastní, "f", funkce()
+            e("c7 00 01 00 00 00")
+            skoč(zpět)
+        konec, nic, nic)
+    konec
+    tady(zpět)
+    studený(pomalu, "f", funkce()
+        přidej(K, 0x50)
+        tlač_text(jm)
+        eo("48 8d 05", O_BSS, paměť)
+        přidej(K, 0x50)
+        rtn("cti_pole_k", ř)
+        pokud kde != 0 pak
+            e("31 c9")
+            erbp("48 89", 1, kde)
+        konec
+        skoč(zpět)
+    konec, nic, nic)
+konec
+
+nech desetinné_vlastnosti = {}
+nech bez_hlídky = {}
+
+funkce hlídaná(jm)
+    pokud soubor_č < 0 nebo jm v desetinné_vlastnosti pak
+        vrať pravda
+    konec
+    bez_hlídky[jm] = pravda
+    vrať nepravda
+konec
+
+funkce ulož_místo(hlídat, zpět, pomalu, moje, kde, objekt_)
+    pokud není hlídat pak
+        e("4c 89 41 08")
+        vrať
+    konec
+    nech dobře = štítek()
+    nech bylo = štítek()
+    nech jinak_ = štítek()
+    e("48 8b 51 08 f6 c2 01")
+    skoč_když("0f 85", dobře)
+    e("48 83 fa 10")
+    skoč_když("0f 82", dobře)
+    e("80 3a 01")
+    skoč_když("0f 84", bylo)
+    tady(dobře)
+    e("4c 89 41 08")
+    studený(bylo, "f", funkce()
+        e("41 f6 c0 01")
+        skoč_když("0f 85", jinak_)
+        e("49 83 f8 10")
+        skoč_když("0f 82", jinak_)
+        e("41 80 38 01")
+        skoč_když("0f 84", dobře)
+        tady(jinak_)
+        pokud moje != nic pak
+            erbp("48 8b", 0, moje[1])
+        jinak pokud kde != 0 pak
+            erbp("48 8b", 0, objekt_)
+        jinak
+            e("4c 89 d8")
+        konec
+        skoč(pomalu)
+    konec, nic, nic)
+konec
+
+funkce ulož_vlastnost(jm, t, ř, dr = "T", t2 = 0, moje = nic, kde = 0, objekt_ = 0)
+    nech pomalu = štítek()
+    nech zpět = štítek()
+    nech paměť = 0
+    pokud kde != 0 pak
+        nech hledat = štítek()
+        paměť = bss
+        bss += 8
+        erbp("48 8b", 1, kde)
+        e("48 85 c9")
+        skoč_když("0f 84", hledat)
+        studený(hledat, "f", funkce()
+            erbp("48 8b", 0, objekt_)
+            skoč(pomalu)
+        konec, nic, nic)
+    jinak
+        paměť = najdi_vlastnost(jm, pomalu, moje, pravda)
+    konec
+    nech holé = dr == "d" nebo dr == "N" nebo dr == "S"
+    nech číslem = štítek()
+    pokud holé pak
+        nech nové = štítek()
+        pokud dr != "d" pak
+            erbp("4c 8b", 0, t)
+            e("4d 85 c0")
+            nech objektem = štítek()
+            skoč_když("0f 85", objektem)
+            nech hlídat = hlídaná(jm)
+            studený(objektem, "f", funkce()
+                ulož_místo(hlídat, zpět, pomalu, moje, kde, objekt_)
+                skoč(zpět)
+            konec, nic, nic)
+        konec
+        erbp("f2 0f 10", 0, t2)
+        e("48 8b 41 08 a8 01")
+        skoč_když("0f 85", nové)
+        e("48 83 f8 10")
+        skoč_když("0f 82", nové)
+        e("81 38 01 02 00 00")
+        skoč_když("0f 85", nové)
+        e("f2 0f 11 40 08")
+        studený(nové, "f", funkce()
+            e("41 53 51")
+            zabal_holé()
+            e("59 41 5b c7 00 01 02 00 00 48 89 41 08")
+            skoč(zpět)
+        konec, nic, nic)
+    jinak
+        erbp("4c 8b", 0, t)
+        ulož_místo(hlídaná(jm), zpět, pomalu, moje, kde, objekt_)
+    konec
+    tady(zpět)
+    studený(pomalu, "f", funkce()
+        pokud holé pak
+            přidej(K, 0x50)
+            pokud dr != "d" pak
+                erbp("48 8b", 0, t)
+            konec
+            erbp("f2 0f 10", 0, t2)
+            nech hotovo = štítek()
+            pokud dr != "d" pak
+                e("48 85 c0")
+                skoč_když("0f 85", hotovo)
+            konec
+            zabal_holé()
+            tady(hotovo)
+            e("49 89 c0 58 50")
+            tlač_text(jm)
+            e("41 50")
+            eo("48 8d 05", O_BSS, paměť)
+            přidej(K, 0x50)
+            rtn("uloz_pole_k", ř)
+            skoč(zpět)
+            vrať
+        konec
+        přidej(K, 0x50)
+        tlač_text(jm)
+        erbp("ff", 6, t)
+        eo("48 8d 05", O_BSS, paměť)
+        přidej(K, 0x50)
+        rtn("uloz_pole_k", ř)
+        skoč(zpět)
+    konec, nic, nic)
+konec
+
+funkce čti_glob(g)
+    ram(g[0], "48 8b 05")
+    nech š = štítek()
+    nech zpět = štítek()
+    e("48 83 f8 08")
+    skoč_když("0f 84", š)
+    tady(zpět)
+    studený(š, "f", funkce()
+        ram([g[0][0], g[0][1] + 8], "f2 0f 10 05")
+        zabal_holé()
+        ram(g[0], "48 89 05")
+        skoč(zpět)
+    konec, nic, nic)
+konec
+
 funkce výraz_(z, u)
     nech f = VÝRAZY[u[0]]
     f(z, u)
@@ -883,18 +3528,205 @@ konec
 
 funkce začátek_rámce()
     e("55 48 89 e5 50")
-    přidej(K, 0xba)
     nech místo_ = délka(K)
-    do32(K, 0)
-    e("6a 00 ff ca 75 fa")
+    e("90 90 90 90 90 90 90 90 90 90 90 90")
     ram(rg["mez_zasobniku"][0], "48 3b 25")
     nech š = štítek()
     skoč_když("0f 82", š)
     studený(š, "preteceni", nic, nic, nic)
-    vrať místo_
+    vrať funkce(n, bez_nulování = nepravda)
+        nech b = []
+        pokud bez_nulování zároveň n > 1 zároveň n <= 15 pak
+            b = [0x48, 0x83, 0xec, 8 * n]
+            přidej_všechny(b, NOPY[8])
+        jinak pokud n <= 6 pak
+            opakuj n krát
+                přidej_všechny(b, [0x6a, 0])
+            konec
+            přidej_všechny(b, NOPY[12 - 2 * n])
+        jinak
+            b = [0xba, n % 256, n // 256 % 256, n // 65536, 0, 0x6a, 0, 0xff, 0xca, 0x75, 0xfa, 0x90]
+        konec
+        pro každý i, x v b
+            K[místo_ + i] = x
+        konec
+    konec
 konec
 
-funkce funkce_kód(z, u)
+nech NOPY = {0: [], 2: [0x66, 0x90], 4: [0x0f, 0x1f, 0x40, 0], 6: [0x66, 0x0f, 0x1f, 0x44, 0, 0], 8: [0x0f, 0x1f, 0x84, 0, 0, 0, 0, 0],
+    10: [0x66, 0x0f, 0x1f, 0x84, 0, 0, 0, 0, 0, 0x90], 12: [0x66, 0x0f, 0x1f, 0x84, 0, 0, 0, 0, 0, 0x0f, 0x1f, 0]}
+
+funkce konec_funkce(z)
+    pro každý r v z[13]
+        načti_registr(r[0], r[1])
+    konec
+    e("c9 c3")
+konec
+
+funkce použití(u, v, kolik)
+    pokud u == nic pak
+        vrať pravda
+    konec
+    nech t = u[0]
+    pokud t == "zkus" pak
+        vrať nepravda
+    konec
+    pokud t == "hodnota" nebo t == "funkce" pak
+        vrať pravda
+    konec
+    pokud t == "jmeno" pak
+        v[u[2]] = získej(v, u[2], 0) + kolik
+        vrať pravda
+    konec
+    pokud t == "nech" nebo t == "prokazdy" pak
+        pro každý j v u[4]
+            v[j] = získej(v, j, 0) + kolik
+        konec
+    jinak pokud t == "pro" pak
+        v[u[2]] = získej(v, u[2], 0) + kolik * 16
+    konec
+    nech smyčka = t == "dokud" nebo t == "pro" nebo t == "prokazdy" nebo t == "opakuj"
+    pokud smyčka pak
+        v["#smyčka"] = pravda
+    konec
+    nech dobře = pravda
+    pokud t == "trida" pak
+        pro každý c v u[3][1:]
+            dobře = použití(c[3][0], v, kolik) zároveň dobře
+        konec
+        vrať použití(u[3][0], v, kolik) zároveň dobře
+    konec
+    pro každý i, x v u[3]
+        nech k = smyčka zároveň (t == "dokud" nebo i == délka(u[3]) - 1) ? kolik * 8 : kolik
+        dobře = použití(x, v, k) zároveň dobře
+    konec
+    vrať dobře
+konec
+
+funkce půjč_registry(n, u, vnořené, přesně)
+    nech v = {}
+    pokud není použití(u[3][0], v, 1) pak
+        vrať
+    konec
+    nech celé_ = []
+    nech holé = []
+    nech par = {}
+    pro každý p v u[5]
+        par[p[0]] = pravda
+    konec
+    pro každý jm, w v v
+        pokud jm v n[3] zároveň w > 5 zároveň není jm v vnořené zároveň (přesně nebo není jm v par) pak
+            přidej(n[3][jm][4] == "d" ? holé : celé_, [w, jm])
+        konec
+    konec
+    nech volné_r = [R_OBYČ + 3, R_OBYČ + 13, R_OBYČ + 14, R_OBYČ + 15]
+    funkce nejvíc(s)
+        nech nej = 0
+        pro každý i, x v s
+            pokud x[0] > s[nej][0] pak
+                nej = i
+            konec
+        konec
+        vrať odeber(s, nej)[1]
+    konec
+    dokud délka(celé_) > 0 zároveň délka(volné_r) > 0
+        nech jm = nejvíc(celé_)
+        nech r = odeber(volné_r, 0)
+        nech m = místo(n)
+        přidej(n[13], [r, m])
+        ulož_registr(r, m)
+        nech pr = n[3][jm]
+        pokud jm v par zároveň pr[0] >= 16 pak
+            načti_registr(r, pr[0])
+        jinak
+            vynuluj_registr(r)
+        konec
+        pr[0] = r
+    konec
+    nech volné_x = mapuj(rozsah(6, 13), i => R_XMM + i)
+    dokud délka(holé) > 0 zároveň délka(volné_x) > 0
+        nech jm = nejvíc(holé)
+        nech r = odeber(volné_x, 0)
+        nech m = místo(n)
+        přidej(n[13], [r, m])
+        ulož_registr(r, m)
+        pokud jm v par zároveň n[3][jm][0] >= 16 pak
+            načti_registr(r, n[3][jm][0])
+        konec
+        n[3][jm][0] = r
+    konec
+    pokud "#smyčka" v v pak
+        dokud délka(volné_r) > 0
+            nech r = odeber(volné_r, 0)
+            nech m = místo(n)
+            přidej(n[13], [r, m])
+            ulož_registr(r, m)
+            přidej(n[14], r)
+        konec
+    konec
+konec
+
+funkce _registr_paměť(r, m, uložit)
+    pokud r >= R_XMM pak
+        nech x = r - R_XMM
+        přidej(K, 0xf2)
+        pokud x > 7 pak
+            přidej(K, 0x44)
+        konec
+        přidej(K, 0x0f)
+        přidej(K, uložit ? 0x11 : 0x10)
+        r = x
+    jinak
+        r = r - R_OBYČ
+        přidej(K, r > 7 ? 0x4c : 0x48)
+        přidej(K, uložit ? 0x89 : 0x8b)
+    konec
+    nech malé = m >= -128 zároveň m < 128
+    přidej(K, (malé ? 0x45 : 0x85) + r % 8 * 8)
+    pokud malé pak
+        přidej(K, m < 0 ? m + 256 : m)
+    jinak
+        do32(K, m)
+    konec
+konec
+funkce ulož_registr(r, m) _registr_paměť(r, m, pravda) konec
+funkce načti_registr(r, m) _registr_paměť(r, m, nepravda) konec
+funkce vynuluj_registr(r)
+    r = r - R_OBYČ
+    e(r > 7 ? "4d 31" : "48 31")
+    přidej(K, 0xc0 + r % 8 * 9)
+konec
+
+funkce přepisuje(u, jm)
+    pokud u == nic pak
+        vrať nepravda
+    konec
+    nech t = u[0]
+    pokud t == "hodnota" nebo t == "jmeno" nebo t == "funkce" pak
+        vrať nepravda
+    konec
+    pokud (t == "nech" nebo t == "prokazdy") zároveň jm v u[4] pak
+        vrať pravda
+    konec
+    pokud (t == "pro" nebo t == "zkus" nebo t == "fdecl" nebo t == "trida") zároveň u[2] == jm pak
+        vrať pravda
+    konec
+    pokud t == "prirad" nebo t == "priop" pak
+        pro každý c v u[3][:-1]
+            pokud c[0] == "jmeno" zároveň c[2] == jm pak
+                vrať pravda
+            konec
+        konec
+    konec
+    pokud t == "trida" pak
+        vrať nepravda
+    konec
+    vrať některý(u[3], x => přepisuje(x, jm))
+konec
+
+funkce funkce_kód(z, u, r = nic, t = nic)
+    nech rozvrh = t == nic ? teď_rozvrh : nic
+    teď_rozvrh = nic
     nech par = u[5]
     nech n = nový_rozsah(z, z[1])
     nech dekl = {}
@@ -907,6 +3739,11 @@ funkce funkce_kód(z, u)
         _sbírej(p[1], dekl, vnořené)
     konec
     _sbírej(u[3][0], dekl, vnořené)
+    pokud soubor_č >= 0 zároveň t == nic pak
+        pro každý jm v klíče(dekl)
+            zapamatuj(jm)
+        konec
+    konec
 
     nech mini = 0
     nech maxi = 0
@@ -924,60 +3761,165 @@ funkce funkce_kód(z, u)
     konec
     nech přesně = mini == maxi
     nech počet_ = délka(par)
+    nech vstup = r == nic ? (t == nic ? mapuj(par, p => "T") : t.vstup) : r[2]
+    n[16] = r == nic ? "T" : r[3]
+    n[17] = popis_typu(u[7], "výsledek funkce", u[2] == nic nebo u[2] == "" ? "=>" : u[2])
+    nech typy = typy_funkce(u)
+    nech typ_z = jm => popis_typu(získej(typy, jm), "proměnná", jm)
+    nech převodník = r == nic ? nepravda : r[3] v "dNS" nebo některý(r[2], d => d != "T") nebo některý(par, p => p[3] != nic)
+    nech druhy = odhadni_druhy([n[0], n[1], dekl, {}, {}, [], 0, nepravda], u, dekl, vnořené, přesně ? vstup : nic, t == nic ? {} : t.druhy)
+    nech přenést = []
     pro každý i, p v par
-        nech v = [přesně ? 16 + 8 * (počet_ - 1 - i) : místo(n), p[0] v vnořené, nepravda, nepravda]
-        n[3][p[0]] = v
+        nech odkud = přesně ? 16 + 8 * (počet_ - 1 - i) : místo(n)
+        nech dr = druhy[p[0]]
+        pokud dr == vstup[i] pak
+            n[3][p[0]] = [odkud, p[0] v vnořené, nepravda, nepravda, dr, 0, typ_z(p[0])]
+        jinak
+            n[3][p[0]] = [místo(n), nepravda, nepravda, nepravda, dr, dr v V_RAX ? 0 : místo(n), typ_z(p[0])]
+            přidej(přenést, [p[0], odkud, vstup[i]])
+        konec
     konec
     pro každý jm v klíče(dekl)
         pokud není jm v n[3] pak
-            n[3][jm] = [místo(n), jm v vnořené, nepravda, nepravda]
+            nech dr = získej(druhy, jm, "T")
+            n[3][jm] = [místo(n), jm v vnořené, nepravda, nepravda, dr, dr v V_RAX ? 0 : místo(n), typ_z(jm)]
+        konec
+    konec
+
+    pokud t != nic pak
+        pro každý jm, dr v t.druhy
+            nech v = [místo(n), nepravda, nepravda, pravda, dr, 0, nic]
+            pokud jm v t.psané pak
+                přidej(v, místo(n))
+            konec
+            n[3][jm] = v
+            n[2][jm] = v
         konec
     konec
 
     nech přes = štítek()
     nech kód_ = štítek()
-    skoč(přes)
+    zarovnej(D, 16)
+    nech popis = 0
+    nech vstup_metody = štítek()
+    nech mám_vstup = nepravda
+    pokud t == nic pak
+        skoč(přes)
+    konec
     nech staré_studené = studené
     studené = []
     tady(kód_)
-    nech místo_ = začátek_rámce()
-
-    zarovnej(D, 16)
-    nech popis = délka(D)
-    data64(O_KÓD, kód_)
-    nech jm_text = u[2] == nic ? "" : u[2]
-    data64(O_DATA, 0)
-    nech kam = délka(D_opravy) - 1
-    do64(D, mini)
-    do64(D, maxi)
-    do64(D, pevných)
-    do64(D, u[6] ? 1 : 0)
-    D_opravy[kam][2] = data_text(jm_text)
-
-    pokud přesně pak
+    pokud přesně zároveň t == nic pak
+        nech špatně = štítek()
         e("48 83 f9")
         přidej(K, mini)
-        nech dobře = štítek()
-        skoč_když("0f 84", dobře)
-        eo("48 8d 05", O_DATA, popis)
-        e("50 51")
-        rtn("spatny_pocet", nic)
-        tady(dobře)
-    jinak
+        skoč_když("0f 85", špatně)
+        studený(špatně, "f", funkce()
+            e("55 48 89 e5 50")
+            eo("48 8d 05", O_DATA, popis)
+            e("50 51")
+            rtn("spatny_pocet", nic)
+        konec, nic, nic)
+        pokud r != nic pak
+            pokud převodník pak
+                e("55 48 89 e5 50")
+                pro každý i, d v r[2]
+                    erbp("48 8b", 0, 16 + 8 * (počet_ - 1 - i))
+                    pokud par[i][3] != nic pak
+                        převeď(vynuť(z, popis_typu(par[i][3], "parametr", par[i][0]), nic, "T"), d, nic)
+                    jinak pokud d == "d" pak
+                        e("f2 0f 10 40 08")
+                    konec
+                    tlač_druh(d)
+                konec
+                erbp("48 8b", 0, -8)
+                eo("e8", O_KÓD, r[0])
+                zabal(r[3])
+                e("c9 c3")
+            konec
+            tady(r[0])
+        konec
+        pokud rozvrh != nic zároveň r == nic pak
+            nech rychlé_tělo = připrav_rychlé(z, u, rozvrh)
+            pokud rychlé_tělo != nic pak
+                nech obecné = štítek()
+                mám_vstup = pravda
+                hlídka_rozvrhu(rychlé_tělo, počet_, obecné, vstup_metody)
+                funkce_kód(z, rychlé_tělo.u, nic, rychlé_tělo)
+                tady(obecné)
+            konec
+        konec
+    konec
+    pokud není mám_vstup pak
+        tady(vstup_metody)
+    konec
+    nech místo_ = začátek_rámce()
+
+    pokud t == nic pak
+        popis = délka(D)
+        data64(O_KÓD, kód_)
+        nech jm_text = u[2] == nic ? "" : u[2]
+        data64(O_DATA, 0)
+        nech kam = délka(D_opravy) - 1
+        do64(D, mini)
+        do64(D, maxi)
+        do64(D, pevných)
+        do64(D, u[6] ? 1 : 0)
+        pokud přesně pak
+            data64(O_KÓD, vstup_metody)
+        jinak
+            do64(D, 0)
+        konec
+        D_opravy[kam][2] = data_text(jm_text)
+    konec
+
+    pokud není přesně pak
         eo("48 8d 05", O_DATA, popis)
         e("50 51 55")
         rtn("srovnej", nic)
     konec
-    pro každý p v par
+    půjč_registry(n, u, vnořené, přesně)
+    pokud t != nic pak
+        pro každý jm, dr v t.druhy
+            nech v = n[3][jm]
+            e32("49 8b 90", 24 + 16 * t.pořadí[jm])
+            pokud jm v t.psané pak
+                erbp("48 89", 2, v[7])
+            konec
+            pokud dr == "d" pak
+                e("f2 0f 10 42 08")
+                erbp("f2 0f 11", 0, v[0])
+            jinak
+                erbp("48 89", 2, v[0])
+            konec
+        konec
+    konec
+    pro každý i, p v par
         nech v = n[3][p[0]]
+        nech jinam = najdi_první(přenést, x => x[0] == p[0])
+        nech odkud = jinam == nic ? v[0] : jinam[1]
         pokud p[1] != nic pak
             nech má = štítek()
-            erbp("48 83", 7, v[0])
+            erbp("48 83", 7, odkud)
             přidej(K, 0)
             skoč_když("0f 85", má)
             výraz_(n, p[1])
-            erbp("48 89", 0, v[0])
+            erbp("48 89", 0, odkud)
             tady(má)
+        konec
+        nech popsaný = popis_typu(p[3], "parametr", p[0])
+        pokud jinam != nic pak
+            n[2][p[0]] = v
+            erbp(jinam[2] == "d" ? "f2 0f 10" : "48 8b", 0, odkud)
+            nech dr = jinam[2]
+            pokud r == nic pak
+                dr = vynuť(z, popsaný, nic, dr)
+            konec
+            ulož_novou(n, ["l", v], dr)
+        jinak pokud popsaný != nic zároveň r == nic zároveň vstup[i] != "d" pak
+            erbp("48 8b", 0, odkud)
+            zabal(vynuť(z, popsaný, nic, "T"))
+            erbp("48 89", 0, odkud)
         konec
         n[2][p[0]] = v
         pokud v[1] pak
@@ -987,12 +3929,20 @@ funkce funkce_kód(z, u)
         konec
         v[3] = pravda
     konec
+    připrav_toto(n, u, vnořené)
     příkazy(n, u[3][0])
     emov(0, 2)
-    e("c9 c3")
+    pokud není vrací_vždy(u[3][0]) pak
+        ř_příkazu = u[1]
+        převeď(vynuť(n, n[17], u[1], "T"), n[16], u[1])
+    konec
+    konec_funkce(n)
     dopiš_studené()
-    přepiš32(K, místo_, n[6] + 1)
+    místo_(n[6] + 1, t != nic zároveň délka(dekl) == počet_)
     studené = staré_studené
+    pokud t != nic pak
+        vrať
+    konec
     tady(přes)
 
     nech zdroje = n[5]
@@ -1045,11 +3995,47 @@ funkce blok_(z, b)
 konec
 
 funkce příkaz_(z, u)
+    ř_příkazu = u[1]
     nech f = PŘÍKAZY_[u[0]]
     f(z, u)
 konec
 
 funkce _s_vyraz(z, u) výraz_(z, u[3][0]) konec
+
+funkce odlož(z, a)
+    nech v = []
+    pro každý x v a
+        přidej(v, odlož_výsledek(z, výraz_s(z, x)))
+    konec
+    vrať v
+konec
+funkce odlož_výsledek(z, dr)
+    nech t = dočasná(z)
+    nech t2 = 0
+    pokud dr == "d" pak
+        erbp("f2 0f 11", 0, t)
+    jinak
+        erbp("48 89", 0, t)
+        pokud dr == "N" nebo dr == "S" pak
+            t2 = dočasná(z)
+            erbp("f2 0f 11", 0, t2)
+        konec
+    konec
+    vrať [dr, t, t2]
+konec
+funkce vyzvedni(z, o)
+    pokud o[0] == "d" pak
+        erbp("f2 0f 10", 0, o[1])
+    jinak
+        erbp("48 8b", 0, o[1])
+        pokud o[2] != 0 pak
+            erbp("f2 0f 10", 0, o[2])
+            uvolni(z, o[2])
+        konec
+    konec
+    uvolni(z, o[1])
+    vrať o[0]
+konec
 
 funkce _s_nech(z, u)
     pokud délka(u[4]) == 1 pak
@@ -1061,7 +4047,7 @@ funkce _s_nech(z, u)
             rtn("nova_bunka", nic)
             erbp("48 89", 0, v[0])
             v[3] = pravda
-            výraz_(z, h)
+            zabal(vynuť(z, v[6], u[1], výraz_s(z, h)))
             z[2][jm] = v
             v[2] = u[6]
             erbp("48 8b", 1, v[0])
@@ -1069,11 +4055,21 @@ funkce _s_nech(z, u)
             přidej(z[12], v)
             vrať
         konec
-        výraz_(z, h)
-        ulož_novou(z, deklaruj(z, jm, u[6]))
+        nech dr = výraz_s(z, h)
+        ulož_novou(z, deklaruj(z, jm, u[6]), dr)
         vrať
     konec
-    výraz_(z, u[3][0])
+    nech h = u[3][0]
+    pokud h[0] == "seznam" zároveň délka(h[3]) == délka(u[4]) pak
+        nech odl = odlož(z, h[3])
+        pro každý i, jm v u[4]
+            nech m = deklaruj(z, jm, u[6])
+            připrav(m)
+            ulož_novou(z, m, vyzvedni(z, odl[i]))
+        konec
+        vrať
+    konec
+    výraz_(z, h)
     nech kam = []
     pro každý jm v u[4]
         přidej(kam, deklaruj(z, jm, u[6]))
@@ -1100,7 +4096,8 @@ funkce _s_fdecl(z, u)
         m[1][3] = pravda
         přidej(z[12], m[1])
     konec
-    funkce_kód(z, u[3][0])
+    nech pevná = z[7] ? získej(z[1].pevné, u[2]) : nic
+    funkce_kód(z, u[3][0], pevná)
     ulož_novou(z, m)
 konec
 
@@ -1122,7 +4119,12 @@ funkce _s_trida(z, u)
     erbp("48 8b", 0, t)
     ulož_novou(z, m)
     pro každý c v a[1:]
+        zapamatuj(c[2])
+        pokud c[0] == "fdecl" zároveň z[7] pak
+            teď_rozvrh = získej(z[1].rozvrhy, u[2])
+        konec
         výraz_(z, c[3][0])
+        teď_rozvrh = nic
         erbp("ff", 6, t)
         eo("48 8d 0d", O_DATA, data_text(c[2]))
         e("51 50")
@@ -1131,9 +4133,9 @@ funkce _s_trida(z, u)
     uvolni(z, t)
 konec
 
-funkce do_cíle(z, c, ř)
+funkce do_cíle(z, c, ř, dr = "T")
     pokud c[0] == "jmeno" pak
-        ulož_jméno(z, c[2], ř)
+        ulož_jméno(z, c[2], ř, dr)
         vrať
     konec
     pokud c[0] == "pole" pak
@@ -1141,31 +4143,44 @@ funkce do_cíle(z, c, ř)
             potíž(ř, "do jiného modulu nejde přiřazovat")
         konec
     konec
+    pokud c[0] == "pole" pak
+        nech o = odlož_výsledek(z, dr)
+        zapamatuj(c[2])
+        nech moje = moje_toto(z, c[3][0])
+        pokud moje == nic pak
+            výraz_(z, c[3][0])
+        konec
+        ulož_vlastnost(c[2], o[1], ř, dr, dr == "d" ? o[1] : o[2], moje)
+        uvolni(z, o[1])
+        pokud o[2] != 0 pak
+            uvolni(z, o[2])
+        konec
+        vrať
+    konec
+    zabal(dr, pravda)
     nech t = dočasná(z)
     erbp("48 89", 0, t)
-    výraz_(z, c[3][0])
-    přidej(K, 0x50)
-    pokud c[0] == "index" pak
-        výraz_(z, c[3][1])
-        přidej(K, 0x50)
-        erbp("ff", 6, t)
-        rtn("uloz_index", ř)
-    jinak
-        tlač_text(c[2])
-        erbp("ff", 6, t)
-        rtn("uloz_pole", ř)
-    konec
+    dva(z, c[3][0], c[3][1])
+    ulož_prvek(t, ř, víme_o_prvku(z, c[3][0], c[3][1]))
     uvolni(z, t)
 konec
 
 funkce _s_prirad(z, u)
     nech a = u[3]
     nech n = délka(a) - 1
-    výraz_(z, a[n])
     pokud n == 1 pak
-        do_cíle(z, a[0], u[1])
+        nech dr = výraz_s(z, a[n])
+        do_cíle(z, a[0], u[1], dr)
         vrať
     konec
+    pokud a[n][0] == "seznam" zároveň délka(a[n][3]) == n pak
+        nech odl = odlož(z, a[n][3])
+        pro i od 0 do n - 1
+            do_cíle(z, a[i], u[1], vyzvedni(z, odl[i]))
+        konec
+        vrať
+    konec
+    výraz_(z, a[n])
     nech t = dočasná(z)
     přidej(K, 0x50)
     tlač_číslo(n)
@@ -1184,43 +4199,61 @@ funkce _s_priop(z, u)
     nech c = u[3][0]
     nech h = u[3][1]
     pokud c[0] == "jmeno" pak
-        dva(z, c, h)
-        operace(u[2], u[1], je_malé(h), nepravda)
-        ulož_jméno(z, c[2], u[1])
+        ulož_jméno(z, c[2], u[1], spočítej_op(z, u[2], u[1], c, h, nepravda))
         vrať
     konec
-    nech t = dočasná(z)
-    výraz_(z, c[3][0])
-    erbp("48 89", 0, t)
-    přidej(K, 0x50)
-    pokud c[0] == "index" pak
-        nech k = dočasná(z)
-        výraz_(z, c[3][1])
-        erbp("48 89", 0, k)
-        přidej(K, 0x50)
-        rtn("cti_index", u[1])
-        přidej(K, 0x50)
-        výraz_(z, h)
-        e("48 89 c1 58")
-        operace(u[2], u[1], nepravda, nepravda)
-        erbp("ff", 6, t)
-        erbp("ff", 6, k)
-        přidej(K, 0x50)
-        rtn("uloz_index", u[1])
-        uvolni(z, k)
-    jinak
-        tlač_text(c[2])
-        rtn("cti_pole", u[1])
-        přidej(K, 0x50)
-        výraz_(z, h)
-        e("48 89 c1 58")
-        operace(u[2], u[1], nepravda, nepravda)
-        erbp("ff", 6, t)
-        eo("48 8d 0d", O_DATA, data_text(c[2]))
-        e("51 50")
-        rtn("uloz_pole", u[1])
+    nech moje = c[0] == "pole" ? moje_toto(z, c[3][0]) : nic
+    nech t = moje == nic ? dočasná(z) : moje[1]
+    nech k = dočasná(z)
+    pokud moje == nic pak
+        výraz_(z, c[3][0])
+        erbp("48 89", 0, t)
     konec
-    uvolni(z, t)
+    nech kde = 0
+    pokud c[0] == "index" pak
+        pokud není přímo_rcx(z, c[3][1]) pak
+            výraz_(z, c[3][1])
+            e("48 89 c1")
+            erbp("48 8b", 0, t)
+        konec
+        erbp("48 89", 1, k)
+        čti_prvek(u[1], víme_o_prvku(z, c[3][0], c[3][1]))
+    jinak
+        pokud nemění(h) zároveň není přetěžuje pak
+            kde = k
+        konec
+        čti_vlastnost(c[2], u[1], nemění(h), moje, kde)
+    konec
+    nech db = přímo_s(z, h)
+    pokud db == nic pak
+        přidej(K, 0x50)
+        db = do_b(výraz_op(z, h, nepravda))
+        přidej(K, 0x58)
+    konec
+    nech dr = op_s(u[2], u[1], "T", db, je_malé(h) ? h[7] : nic, nepravda)
+    pokud c[0] == "index" pak
+        zabal(dr, pravda)
+        nech w = dočasná(z)
+        erbp("48 89", 0, w)
+        erbp("48 8b", 0, t)
+        erbp("48 8b", 1, k)
+        ulož_prvek(w, u[1], víme_o_prvku(z, c[3][0], c[3][1]))
+        uvolni(z, w)
+    jinak
+        nech o = odlož_výsledek(z, dr)
+        pokud moje == nic zároveň kde == 0 pak
+            erbp("48 8b", 0, t)
+        konec
+        ulož_vlastnost(c[2], o[1], u[1], dr, dr == "d" ? o[1] : o[2], moje, kde, t)
+        uvolni(z, o[1])
+        pokud o[2] != 0 pak
+            uvolni(z, o[2])
+        konec
+    konec
+    uvolni(z, k)
+    pokud moje == nic pak
+        uvolni(z, t)
+    konec
 konec
 
 funkce _s_vypis(z, u)
@@ -1283,7 +4316,120 @@ funkce _s_opakuj(z, u)
     uvolni(z, t)
 konec
 
+funkce dočasná_smyčky(z) vrať délka(z[14]) > 0 ? odeber(z[14]) : dočasná(z) konec
+funkce uvolni_smyčky(z, x) přidej(z[x >= R_OBYČ ? 14 : 11], x) konec
+
+funkce _rychlé_pro(z, u)
+    nech a = u[3]
+    nech jm = u[2]
+    nech krok_ = a[2]
+    pokud krok_[0] == "minus" zároveň je_malé(krok_[3][0]) pak
+        krok_ = U_hodnota(u[1], -krok_[3][0][7])
+    konec
+    nech v = získej(z[3], jm)
+    pokud v == nic nebo není je_malé(krok_) nebo přepisuje(a[3], jm) pak
+        vrať nepravda
+    konec
+    pokud v[6] != nic pak
+        vrať nepravda
+    konec
+    nech k = krok_[7]
+    pokud v[1] nebo není (v[4] v CELÉ_DRUHY) nebo k == 0 nebo k > 1000000 nebo k < -1000000 pak
+        vrať nepravda
+    konec
+    nech mez = je_malé(a[1]) ? a[1][7] : nic
+    nech d = nic
+    nech druh_meze = "C"
+    nech t = dočasná(z)
+    výraz_(z, a[0])
+    pokud mez == nic pak
+        erbp("48 89", 0, t)
+        druh_meze = výraz_s(z, a[1])
+        zabal(druh_meze)
+        d = dočasná_smyčky(z)
+        erbp("48 89", 0, d)
+        pokud není (druh_meze v CELÉ_DRUHY) pak
+            erbp("ff", 6, t)
+            erbp("ff", 6, d)
+            tlač_číslo(k * 2 + 1)
+            rtn("smer_cyklu", u[1])
+        konec
+        erbp("48 8b", 0, t)
+    konec
+    uvolni(z, t)
+    nech srovnej_ = štítek()
+    nech dál = štítek()
+    nech ven = štítek()
+    nech pomalu = štítek()
+    nech ulož = štítek()
+    nech přičti = štítek()
+    nech m = deklaruj(z, jm, nepravda)
+    tady(srovnej_)
+    pokud mez == nic pak
+        erbp("48 8b", 1, d)
+        pokud v[4] != "C" nebo druh_meze != "C" pak
+            e(v[4] == "C" ? "f6 c1 01" : (druh_meze == "C" ? "a8 01" : "48 89 c2 48 21 ca f6 c2 01"))
+            skoč_když("0f 84", pomalu)
+        konec
+        e("48 39 c8")
+    jinak
+        pokud v[4] != "C" pak
+            e("a8 01")
+            skoč_když("0f 84", pomalu)
+        konec
+        rčíslo(7, 0, mez * 2 + 1)
+    konec
+    skoč_když(k > 0 ? "0f 8f" : "0f 8c", ven)
+    tady(ulož)
+    nech staré = z[12]
+    z[12] = []
+    ulož_novou(z, m, v[4])
+    přidej(z[10], [dál, ven, délka(z[9])])
+    blok_(z, a[3])
+    odeber(z[10])
+    pro každý x v z[12]
+        x[3] = nepravda
+    konec
+    z[12] = staré
+    tady(dál)
+    erbp("48 8b", 0, v[0])
+    pokud v[4] != "C" pak
+        e("a8 01")
+        skoč_když("0f 84", přičti)
+    konec
+    rčíslo(0, 0, k * 2)
+    skoč_když("0f 81", srovnej_)
+    rčíslo(5, 0, k * 2)
+    tady(přičti)
+    přidej(K, 0x50)
+    tlač_číslo(k * 2 + 1)
+    rtn("plus", u[1])
+    skoč(srovnej_)
+    tady(ven)
+    studený(pomalu, "f", funkce()
+        přidej(K, 0x50)
+        pokud mez == nic pak
+            erbp("ff", 6, d)
+        jinak
+            tlač_číslo(mez * 2 + 1)
+        konec
+        přidej(K, 0x50)
+        e("48 8b 44 24 10 48 89 04 24 48 8b 44 24 08 50")
+        rtn("porovnej", u[1])
+        e("48 89 c1 48 83 c4 08 58 48 85 c9")
+        skoč_když(k > 0 ? "0f 8f" : "0f 8c", ven)
+        skoč(ulož)
+    konec, nic, nic)
+    pokud d != nic pak
+        uvolni_smyčky(z, d)
+    konec
+    vrať pravda
+konec
+
 funkce _s_pro(z, u)
+    pokud _rychlé_pro(z, u) pak
+        vrať
+    konec
     nech a = u[3]
     nech i = dočasná(z)
     nech d = dočasná(z)
@@ -1450,7 +4596,7 @@ funkce opusť_zkusy(z, n)
         i -= 1
         e("48 83 c4 10")
         ram(rg["obsluha"][0], "8f 05")
-        e("48 83 c4 08")
+        e("48 83 c4 68")
         pokud uložené[i][0] != nic pak
             z[9] = uložené[:i]
             z[10] = filtruj(smyčky, s => s[2] <= i)
@@ -1462,14 +4608,13 @@ funkce opusť_zkusy(z, n)
 konec
 
 funkce _s_vrat(z, u)
-    výraz_(z, u[3][0])
+    převeď(vynuť(z, z[17], u[1], výraz_s(z, u[3][0])), z[16], u[1])
     pokud délka(z[9]) > 0 pak
-        nech t = místo(z)
-        erbp("48 89", 0, t)
+        nech o = odlož_výsledek(z, z[16])
         opusť_zkusy(z, 0)
-        erbp("48 8b", 0, t)
+        vyzvedni(z, o)
     konec
-    e("c9 c3")
+    konec_funkce(z)
 konec
 
 funkce _s_prerus(z, u)
@@ -1491,6 +4636,11 @@ funkce _s_vyhod(z, u)
 konec
 
 funkce nastav_obsluhu(š)
+    e("53 41 55 41 56 41 57 48 83 ec 40")
+    pro i od 0 do 7
+        e(["f2 0f 11 74 24", "f2 0f 11 7c 24", "f2 44 0f 11 44 24", "f2 44 0f 11 4c 24", "f2 44 0f 11 54 24", "f2 44 0f 11 5c 24", "f2 44 0f 11 64 24", "f2 44 0f 11 6c 24"][i])
+        přidej(K, i * 8)
+    konec
     ram(rg["sb_n"][0], "ff 35")
     ram(rg["obsluha"][0], "ff 35")
     přidej(K, 0x55)
@@ -1502,7 +4652,7 @@ konec
 funkce zruš_obsluhu()
     e("48 83 c4 10")
     ram(rg["obsluha"][0], "8f 05")
-    e("48 83 c4 08")
+    e("48 83 c4 68")
 konec
 
 funkce _s_zkus(z, u)
@@ -1653,6 +4803,54 @@ funkce načti_modul(jm, odkud, ř)
     vrať m
 konec
 
+funkce místní_hlavního(z, s, m)
+    nech dekl = {}
+    nech vnořené = {}
+    nech jiné = {}
+    nech zápisy = {}
+    _sbírej(s, dekl, vnořené)
+    _zápisy(s, zápisy, jiné)
+    _hlavní_jména(s, jiné)
+    pro každý jm v klíče(dekl)
+        pokud jm v vnořené nebo jm v jiné pak
+            smaž(dekl, jm)
+        konec
+    konec
+    pokud m.jméno != "" pak
+        domluv_druhy(m, z, s, {}, vnořené)
+        vrať
+    konec
+    domluv_druhy(m, z, s, dekl, vnořené)
+    nech u = U("funkce", 0, nic, [s])
+    u[5] = []
+    nech druhy = odhadni_druhy([nic, z[1], {}, {}, {}, [], 0, pravda, z[8]], u, dekl, vnořené)
+    pro každý jm v klíče(dekl)
+        nech dr = získej(druhy, jm, "T")
+        z[3][jm] = [místo(z), nepravda, nepravda, nepravda, dr, dr v V_RAX ? 0 : místo(z), typ_globu(m, jm)]
+    konec
+    půjč_registry(z, u, vnořené, pravda)
+konec
+
+funkce _hlavní_jména(u, jiné)
+    pokud u == nic pak
+        vrať
+    konec
+    nech t = u[0]
+    pokud t == "hodnota" nebo t == "jmeno" nebo t == "funkce" pak
+        vrať
+    konec
+    pokud t == "fdecl" nebo t == "trida" pak
+        jiné[u[2]] = pravda
+        vrať
+    konec
+    pokud t == "pouzij" zároveň u[4] != nic pak
+        jiné[u[4][0]] = pravda
+    konec
+    pro každý x v u[3]
+        _hlavní_jména(x, jiné)
+    konec
+konec
+
 funkce přelož_modul(m, zdroj, ukázat = nepravda)
     nech starý_soubor = soubor_č
     soubor_č = m.soubor
@@ -1661,10 +4859,33 @@ funkce přelož_modul(m, zdroj, ukázat = nepravda)
         pokud m.soubor >= 0 pak
             soubory_zdrojů[m.soubor] = zdroj
         konec
+        nech před = přetížení()
         s = strom(zdroj)
+        pokud m.soubor < 0 pak
+            obnov_přetížení(před)
+        konec
         nech z = nový_rozsah(nic, m)
         z[7] = pravda
         _sbírej(s, z[8], {})
+        pro každý jm v klíče(z[8])
+            zapamatuj(jm)
+        konec
+        nech typy = {}
+        posbírej_typy(s, typy)
+        m.ukázka = ukázat
+        pokud ukázat pak
+            pro každý u v s[3]
+                pokud u[0] == "nech" pak
+                    pro každý jm v u[4]
+                        smaž(m.typy, jm)
+                    konec
+                konec
+            konec
+        konec
+        pro každý jm, typ v typy
+            m.typy[jm] = typ
+        konec
+        m.pevné = ukázat ? {} : najdi_pevné(s)
         pokud m.jméno != "" zároveň není ukázat pak
             pro každý jm v klíče(z[8])
                 pokud není jm v m.g pak
@@ -1689,15 +4910,24 @@ funkce přelož_modul(m, zdroj, ukázat = nepravda)
                 poslední_ = odeber(s[3])
             konec
         konec
+        pokud m.knihovna zároveň m.jméno == "knihovna" pak
+            najdi_přímé(s)
+        konec
+        pokud není ukázat zároveň není m.knihovna pak
+            rozvrhni_třídy(m, s)
+            místní_hlavního(z, s, m)
+        jinak
+            dohotov_pevné(m.pevné)
+        konec
         příkazy(z, s)
         pokud poslední_ != nic pak
             výraz_(z, poslední_[3][0])
         jinak
             emov(0, 2)
         konec
-        e("c9 c3")
+        konec_funkce(z)
         dopiš_studené()
-        přepiš32(K, místo_, z[6] + 1)
+        místo_(z[6] + 1)
         studené = staré_studené
         tady(přes)
         m.štítek = š

@@ -23,7 +23,7 @@ if errorlevel 1 goto chyba
 set SOUCET=
 for /f "skip=1 delims=" %%s in ('certutil -hashfile cestina-nova.exe SHA256 2^>nul') do if not defined SOUCET set SOUCET=%%s
 if defined SOUCET echo SHA256: %SOUCET%
-echo Porovnej ho se souctem v SESTAVENI.md.
+echo Porovnej ho se souctem v howtobuild.html.
 goto konec
 :chyba
 echo Sestaveni se nepovedlo.

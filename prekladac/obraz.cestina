@@ -32,11 +32,14 @@ funkce dokonči_data(s_tabulkou)
         pro každý jm, f v rf
             přidej(t, $"f {jm} {štítky[f[0][1]]} {f[1]}")
         konec
-        pro každý jm v ["obsluha", "sb_n", "mez_zasobniku", "ma_toto", "zbytek_"]
+        pro každý jm v ["obsluha", "sb_n", "mez_zasobniku", "ma_toto", "zbytek_", "verze_metod", "volne"]
             přidej(t, $"b {jm} {rg[jm][0][1]}")
         konec
         pro každý jm, g v vestavěné
             přidej(t, $"g {jm} {g[0][1]}")
+        konec
+        pro každý jm, c v přímé
+            přidej(t, $"p {jm} {c[1]} {c[0]}")
         konec
         symboly.tabulka = data_text(spoj(t, "\n"))
     konec
@@ -111,12 +114,15 @@ funkce začátek_programu(hlavní, knihovna)
     rtn("nova_funkce", nic)
     přidej(K, 0x50)
     tlač_text(spoj(soubory_jmen, "\n"))
-    zavolej_hodnotu(2, 0)
+    tlač_text(bez_řádků ? "" : spoj(všechna_známá(), " "))
+    zavolej_hodnotu(3, 0)
     e("6a 00")
     rtn("umri", nic)
     tady(konec_)
     vrať start
 konec
+
+funkce všechna_známá() vrať klíče(známá) + klíče(vestavěné) konec
 
 funkce přelož_program(cesta, zdroj, windows)
     začni_překlad()
@@ -127,12 +133,20 @@ funkce přelož_program(cesta, zdroj, windows)
     soubory_zdrojů = []
     vestavěné = {}
     vestavěné_bez = {}
+    přímé = {}
+    přímé_bez = {}
+    známá = {}
+    neznámá = []
     soubor_č = -1
     tady(štítek())
     přelož_jádro(JÁDRO)
     nech kn = Modul("knihovna", "", pravda)
     přelož_modul(kn, ZÁKLAD)
     zapiš_vestavěné(kn)
+    známá = {}
+    neznámá = []
+    zmíněné = []
+    ikona_programu = nic
     nech m = Modul("", cesta)
     přelož_modul(m, zdroj)
     soubor_č = -1
@@ -188,7 +202,7 @@ funkce do16(s, n)
     přidej(s, n // 256)
 konec
 
-funkce ikona(n)
+funkce naše_ikona(n)
     nech v = []
     do32(v, 40)
     do32(v, n)
@@ -271,8 +285,8 @@ funkce verze_zdroj(jm)
         do32(pevné, n)
     konec
     nech řetězce = položka("040504b0", [], 0, 1, [
-        řetězec("FileDescription", jm), řetězec("ProductName", jm), řetězec("FileVersion", "2.3"),
-        řetězec("ProductVersion", "2.3"), řetězec("Comments", "Přeloženo z jazyka Čeština")])
+        řetězec("FileDescription", jm), řetězec("ProductName", jm), řetězec("FileVersion", "3.0"),
+        řetězec("ProductVersion", "3.0"), řetězec("Comments", "Přeloženo z jazyka Čeština")])
     nech jazyk = []
     do16(jazyk, 0x405)
     do16(jazyk, 1200)
@@ -281,14 +295,97 @@ funkce verze_zdroj(jm)
         položka("VarFileInfo", [], 0, 1, [položka("Translation", jazyk, 4, 0, [])])])
 konec
 
+nech moje_ikona = nic
+
+funkce ikona_z_bodů(body, w, h, n)
+    nech v = []
+    do32(v, 40)
+    do32(v, n)
+    do32(v, n * 2)
+    do16(v, 1)
+    do16(v, 32)
+    pro každý i v [0, 0, 0, 0, 0, 0]
+        do32(v, i)
+    konec
+    nech m = největší(w, h)
+    nech ox = (m - w) / 2
+    nech oy = (m - h) / 2
+    pro ř od n - 1 do 0 krok -1
+        nech y1 = dolů(ř * m / n - oy)
+        nech y2 = největší(y1, dolů((ř + 1) * m / n - oy - 0.001))
+        pro s od 0 do n - 1
+            nech x1 = dolů(s * m / n - ox)
+            nech x2 = největší(x1, dolů((s + 1) * m / n - ox - 0.001))
+            nech b = 0
+            nech g = 0
+            nech r = 0
+            nech kryje = 0
+            nech počet_ = 0
+            pro y od y1 do y2
+                pro x od x1 do x2
+                    počet_ += 1
+                    pokud x >= 0 zároveň y >= 0 zároveň x < w zároveň y < h pak
+                        nech i = (y * w + x) * 4
+                        nech k = body[i + 3]
+                        b += body[i] * k
+                        g += body[i + 1] * k
+                        r += body[i + 2] * k
+                        kryje += k
+                    konec
+                konec
+            konec
+            pokud kryje == 0 pak
+                do32(v, 0)
+            jinak
+                přidej(v, b // kryje)
+                přidej(v, g // kryje)
+                přidej(v, r // kryje)
+                přidej(v, kryje // počet_)
+            konec
+        konec
+    konec
+    pro i od 1 do (n + 31) // 32 * n
+        do32(v, 0)
+    konec
+    vrať v
+konec
+
+funkce nastav_ikonu(obsah)
+    nech b = bajty(obsah)
+    nech na = (i, n) => n == 0 ? 0 : b[i] + 256 * na(i + 1, n - 1)
+    moje_ikona = []
+    pokud b[:4] == [0, 0, 1, 0] zároveň délka(b) > 22 pak
+        pro i od 0 do na(4, 2) - 1
+            nech p = 6 + i * 16
+            nech kde = na(p + 12, 4)
+            přidej(moje_ikona, [b[p] == 0 ? 256 : b[p], b[kde:kde + na(p + 8, 4)]])
+        konec
+        vrať délka(moje_ikona) > 0
+    konec
+    pokud b[:4] != [137, 80, 78, 71] pak
+        vrať nepravda
+    konec
+    nech o = __obrazek_nacti(obsah, pravda)
+    pokud o == nic pak
+        nech w = b[18] * 256 + b[19]
+        přidej(moje_ikona, [nejmenší(w, 256), b])
+        vrať pravda
+    konec
+    nech body = bajty(o[2])
+    pro každý n v [16, 24, 32, 48, 64, 128]
+        přidej(moje_ikona, [n, ikona_z_bodů(body, o[0], o[1], n)])
+    konec
+    vrať pravda
+konec
+
 funkce zdroje_windows(rva, jm)
     nech ikony = []
-    nech skupina = [0, 0, 1, 0, 4, 0]
-    pro každý i, n v [16, 32, 48, 64]
-        nech ik = ikona(n)
-        přidej(ikony, [i + 1, ik])
-        přidej_všechny(skupina, [n, n, 0, 0, 1, 0, 32, 0])
-        do32(skupina, délka(ik))
+    nech které = moje_ikona == nic ? mapuj([16, 32, 48, 64], n => [n, naše_ikona(n)]) : moje_ikona
+    nech skupina = [0, 0, 1, 0, délka(které), 0]
+    pro každý i, d v které
+        přidej(ikony, [i + 1, d[1]])
+        přidej_všechny(skupina, [d[0] % 256, d[0] % 256, 0, 0, 1, 0, 32, 0])
+        do32(skupina, délka(d[1]))
         do16(skupina, i + 1)
     konec
     nech typy = [[3, ikony], [14, [[1, skupina]]], [16, [[1, verze_zdroj(jm)]]]]
@@ -499,6 +596,8 @@ funkce připrav_za_běhu()
             jit_rf[p[1]] = [[O_ADRESA, kód_ + n], číslo(p[3])]
         jinak pokud p[0] == "b" pak
             jit_rg[p[1]] = [[O_ADRESA, nuly + n], nepravda]
+        jinak pokud p[0] == "p" pak
+            zapiš_přímou(p[1], [p[3], n])
         jinak pokud p[0] == "v" pak
             jit_volej = [O_ADRESA, kód_ + n]
         jinak

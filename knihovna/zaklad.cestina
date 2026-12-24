@@ -14,11 +14,12 @@ funkce ověř(podmínka, zpráva = "ověření neprošlo")
     konec
 konec
 
-funkce popiš_chybu(e, jména = [], zdroje = [])
+funkce popiš_chybu(e, jména = [], zdroje = [], známá = [])
     nech z = __text(e)
-    pokud __jmeno(__trida(e)) != "Chyba" pak
+    pokud __jmeno(__trida(e)) != "Chyba" zároveň není __ma_vlastnost(e, "při_překladu") pak
         z = __jmeno(__trida(e)) + ": " + z
     konec
+    z += _rada(z, známá)
     nech stopa = __stopa(e)
     pokud __ma_vlastnost(e, "soubor") pak
         stopa = [[e.řádek, e.soubor]]
@@ -44,15 +45,93 @@ funkce popiš_chybu(e, jména = [], zdroje = [])
     vrať z
 konec
 
+nech KLÍČOVÁ_SLOVA = ["nech", "vypiš", "pokud", "pak", "jinak", "konec", "dokud", "pro", "každý", "od", "do", "krok", "krát", "funkce",
+    "vrať", "přeruš", "pokračuj", "zároveň", "nebo", "není", "pravda", "nepravda", "nic", "třída", "zkus", "chyť", "nakonec",
+    "vyhoď", "použij", "konst", "opakuj", "vyber", "případ"]
+
+funkce _oprav(a, b, mez)
+    nech m = __delka(a)
+    nech n = __delka(b)
+    pokud m - n > mez nebo n - m > mez pak
+        vrať mez + 1
+    konec
+    nech předtím = []
+    nech teď_ = []
+    pro j od 0 do n
+        __pridej(teď_, j)
+    konec
+    pro i od 1 do m
+        nech ř = [i]
+        nech nejmíň = i
+        pro j od 1 do n
+            nech c = teď_[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)
+            pokud teď_[j] + 1 < c pak
+                c = teď_[j] + 1
+            konec
+            pokud ř[j - 1] + 1 < c pak
+                c = ř[j - 1] + 1
+            konec
+            pokud i > 1 zároveň j > 1 zároveň a[i - 1] == b[j - 2] zároveň a[i - 2] == b[j - 1] pak
+                pokud předtím[j - 2] + 1 < c pak
+                    c = předtím[j - 2] + 1
+                konec
+            konec
+            __pridej(ř, c)
+            pokud c < nejmíň pak
+                nejmíň = c
+            konec
+        konec
+        pokud nejmíň > mez pak
+            vrať mez + 1
+        konec
+        předtím = teď_
+        teď_ = ř
+    konec
+    vrať teď_[n]
+konec
+
+funkce nejbližší(slovo, seznam)
+    nech s = bez_háčků(malá(slovo))
+    nech n = __delka(s)
+    nech mez = n < 3 ? 0 : (n < 5 ? 1 : 2)
+    nech nej = nic
+    pro každý x v seznam
+        nech c = _oprav(s, bez_háčků(malá(x)), mez)
+        pokud c <= mez zároveň x != slovo pak
+            nej = x
+            pokud c == 0 pak
+                vrať x
+            konec
+            mez = c - 1
+        konec
+    konec
+    vrať nej
+konec
+
+funkce _rada(z, známá)
+    pro každý co v ["neznám jméno '", " nemá funkci '", " nemá vlastnost '", " nemá '", "proměnná '"]
+        nech i = hledej(z, co)
+        pokud i >= 0 pak
+            nech od_ = i + __delka(co)
+            nech k = hledej(z, "'", od_)
+            pokud k > od_ zároveň (co != "proměnná '" nebo i == 0) pak
+                nech n = nejbližší(z[od_:k], co == "neznám jméno '" ? KLÍČOVÁ_SLOVA + známá : známá)
+                vrať n == nic ? "" : $" (nemyslel jsi '{n}'?)"
+            konec
+        konec
+    konec
+    vrať ""
+konec
+
 funkce získej_prvek(s, i, jinak_ = "")
     vrať i >= 0 zároveň i < __delka(s) ? s[i] : jinak_
 konec
 
-funkce _spusť_program(program, jména)
+funkce _spusť_program(program, jména, známá)
     zkus
         program()
     chyť e
-        __do_chyb(popiš_chybu(e, rozděl(jména, "\n")) + "\n")
+        __do_chyb(popiš_chybu(e, rozděl(jména, "\n"), [], rozděl(známá, " ")) + "\n")
         pokud __vlastni_okno() pak
             __vstup("\nEnter zavře okno.")
         konec
@@ -209,6 +288,7 @@ funkce kód(z) vrať __kod(z) konec
 funkce znak(n) vrať __znak(n) konec
 funkce znaky(t) vrať __znaky(t) konec
 funkce bajty(t) vrať __bajty(t) konec
+funkce bajtů(t) vrať __delka_bajtu(t) konec
 funkce z_bajtů(s) vrať __z_bajtu(s) konec
 funkce spoj(s, oddělovač = "") vrať __spoj(s, oddělovač) konec
 
@@ -449,8 +529,10 @@ konec
 
 funkce nový_seznam(kolik, hodnota = nic)
     nech v = []
-    opakuj kolik krát
-        __pridej(v, hodnota)
+    pokud není __napln(v, kolik, hodnota) pak
+        opakuj kolik krát
+            __pridej(v, hodnota)
+        konec
     konec
     vrať v
 konec
@@ -606,10 +688,17 @@ funkce náhodný_prvek(s)
 konec
 
 funkce seřaď(s, klíč = nic, sestupně = nepravda)
+    nech podle = klíč == nic ? s : mapuj(s, klíč)
+    nech hotové = __serad(podle, s, sestupně)
+    pokud hotové != nic pak
+        vrať hotové
+    konec
     nech n = __delka(s)
     nech a = []
+    nech čísel = 0
     pro každý x v s
-        __pridej(a, [klíč == nic ? x : klíč(x), x])
+        __pridej(a, [klíč == nic ? x : podle[čísel], x])
+        čísel += 1
     konec
     nech krok_ = 1
     dokud krok_ < n
@@ -744,8 +833,60 @@ funkce vedle_programu(cesta)
     vrať __existuje(cesta) > 0 ? cesta : složka_programu() + cesta
 konec
 
+nech _PATIČKA = "CESTINA-SOUBORY"
+nech _přibalené = nic
+
+funkce _klíč_souboru(cesta)
+    cesta = nahraď(cesta, "\\", "/")
+    dokud cesta[:2] == "./"
+        cesta = cesta[2:]
+    konec
+    vrať malá(cesta)
+konec
+
+funkce _přibalený(cesta)
+    pokud _přibalené == nic pak
+        _přibalené = {}
+        nech p = __slozka_programu() == nic ? __cti_kus(nic, -27, 27) : nic
+        pokud p != nic pak
+            pokud p[:15] == _PATIČKA pak
+                nech n = číslo(p[15:])
+                pro každý ř v rozděl(__cti_kus(nic, -27 - n, n), "\n")
+                    nech c = rozděl(ř, "|")
+                    _přibalené[c[0]] = [číslo(c[1]), číslo(c[2])]
+                konec
+            konec
+        konec
+    konec
+    pokud druh(cesta) != "text" pak
+        vrať nic
+    konec
+    vrať získej(_přibalené, _klíč_souboru(cesta))
+konec
+
+funkce přibalený_soubor(cesta)
+    nech p = _přibalený(cesta)
+    pokud p == nic pak
+        vrať nic
+    konec
+    vrať p[1] == 0 ? "" : __cti_kus(nic, -p[0], p[1])
+konec
+
+funkce přibal(...co) konec
+
+funkce ikona(cesta)
+    nech t = __cti_soubor(vedle_programu(cesta))
+    ověř(t != nic nebo __slozka_programu() == nic, "ikonu '" + cesta + "' nejde načíst")
+    pokud t != nic pak
+        __nastav_ikonu(t)
+    konec
+konec
+
 funkce čti_soubor(cesta)
     nech t = __cti_soubor(cesta)
+    pokud t == nic pak
+        t = přibalený_soubor(cesta)
+    konec
     ověř(t != nic, "soubor '" + cesta + "' nejde přečíst")
     vrať t
 konec
@@ -760,7 +901,7 @@ funkce připiš_soubor(cesta, obsah)
     ověř(__zapis_soubor(cesta, text(obsah), pravda), "do souboru '" + cesta + "' nejde zapsat")
 konec
 
-funkce existuje(cesta) vrať __existuje(cesta) > 0 konec
+funkce existuje(cesta) vrať __existuje(cesta) > 0 nebo _přibalený(cesta) != nic konec
 funkce je_složka(cesta) vrať __existuje(cesta) == 2 konec
 funkce smaž_soubor(cesta) vrať __smaz_soubor(cesta) konec
 funkce vytvoř_složku(cesta) vrať __vytvor_slozku(cesta) konec
@@ -860,7 +1001,8 @@ funkce podle_jména(tabulka, jm, čeho)
             vrať h
         konec
     konec
-    vyhoď čeho + " '" + jm + "' neznám, umím: " + __spoj(__klice(tabulka), ", ")
+    nech rada = nejbližší(__text(jm), __klice(tabulka))
+    vyhoď čeho + " '" + jm + "' neznám" + (rada == nic ? "" : $" (nemyslel jsi '{rada}'?)") + ", umím: " + __spoj(__klice(tabulka), ", ")
 konec
 
 funkce barva(t, písmo, pozadí = nic)

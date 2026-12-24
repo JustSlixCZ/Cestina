@@ -60,12 +60,88 @@ Rek dělá haf!
 
 ## Games written in Čeština
 
+<p align="center"><img src="logo/readme/sroubek.png" width="800" alt="A small robot jumping between platforms in a factory"><br><b>Šroubek</b>, a platformer with a camera, animations and three levels</p>
+
 <table align="center">
   <tr>
     <td align="center"><img src="logo/readme/raketa.png" width="400" alt="A rocket shooting asteroids in space"><br><b>Raketa</b></td>
     <td align="center"><img src="logo/readme/had.png" width="380" alt="A snake collecting apples on a grid"><br><b>Had</b></td>
   </tr>
 </table>
+
+## Windows with buttons
+
+<p align="center"><img src="logo/readme/prani.png" width="700" alt="A greeting card maker with text boxes, sliders and a preview"></p>
+
+A button, a text box or a slider is one line each, and it tells you straight away what the user did:
+
+```
+jméno = o.políčko(20, 20, 200, jméno)
+pokud o.tlačítko(20, 80, 120, 40, "Pozdrav") pak
+    pozdrav = $"Ahoj, {jméno}!"
+konec
+```
+
+## Speed: 2.3 and 3.0
+
+The same programs in both versions, on the same machine, in milliseconds. Lower is better.
+
+| Task | 2.3 | 3.0 | Faster |
+|---|---|---|---|
+| sorting 200 thousand numbers | 215 | **6** | 36× |
+| 1 million method calls, bouncing balls | 439 | **15** | 29× |
+| 5 million decimal divisions | 169 | **13** | 13× |
+| 20 million loop rounds | 105 | **33** | 3.2× |
+| 500 thousand dictionary writes | 147 | **49** | 3× |
+| prime sieve up to 2 million | 79 | **29** | 2.7× |
+| fib(32) | 27 | **13** | 2.1× |
+
+Your own programs may gain more or less, depending on what they do.
+
+## Changelog
+
+### 3.0
+- **Faster objects:** methods that only calculate with decimal properties run about 1.8× faster than in 2.8. It pays off most when `vytvoř` sets them to decimal numbers (`toto.x = 0.0`, not `0`).
+
+### 2.8
+- **Optional types** for variables, parameters and results. Leave them out wherever you like, old programs work without changes.
+
+```
+funkce vzdálenost(x: desetinné, y: desetinné): desetinné
+    vrať odmocnina(x * x + y * y)
+konec
+
+nech životy: celé = 3
+nech cíl: Bod? = nic
+```
+
+- The types are `celé`, `desetinné`, `číslo`, `text`, `seznam`, `slovník`, `pravdivost`, `funkce`, `objekt`, or the name of your class. A question mark also allows `nic`.
+- Types catch mistakes: `životy = "tři"` stops with `proměnná 'životy' má být celé číslo, ale je to text`.
+- `celé` holds numbers up to about 4.6 quintillion. Leave the type out if you need bigger ones.
+- **A smarter compiler** that works out many types on its own and puts small functions straight into the code that calls them.
+
+### 2.7
+- Faster loops, function calls and objects.
+- Faster sorting of numbers.
+
+### 2.6
+- Decimal numbers no longer need memory for every step.
+- Faster lists, dictionaries, objects and drawing.
+
+### 2.5
+- **Your own icon:** `ikona("game.png")` sets it for the window and the finished `.exe`.
+- **Full screen:** `o.celá_obrazovka()` scales the whole game, your coordinates stay the same.
+- **Animations** from a sprite sheet or a list of pictures.
+- **A camera** that follows the player, stays inside the level and can shake.
+- **Transitions** between scenes, and values that change smoothly on their own.
+
+### 2.4
+- Buttons, text boxes, sliders, checkboxes and choices for your own windows.
+- Images and sounds go inside the `.exe`, so you only share one file.
+- Mistakes come with advice: `neznám jméno 'počte' (nemyslel jsi 'počet'?)`.
+
+### 2.3
+- The previous version in this repository.
 
 ## Build it
 

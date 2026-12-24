@@ -121,6 +121,17 @@ func init() {
 			chciDruh(r, a[0], "text", "seznam", "slovník")
 			return nil
 		},
+		"napln": func(a []V, r *Pozice) V {
+			s := pSez(r, a[0])
+			n, ok := a[1].(int64)
+			if !ok || n < 1 {
+				return false
+			}
+			for ; n > 0; n-- {
+				s.p = append(s.p, a[2])
+			}
+			return true
+		},
 		"pridej": func(a []V, r *Pozice) V {
 			s := pSez(r, a[0])
 			s.p = append(s.p, a[1])
@@ -176,6 +187,7 @@ func init() {
 			}
 			return s
 		},
+		"serad": func(a []V, r *Pozice) V { return nil },
 		"nahodne": func(a []V, r *Pozice) V {
 			x, y := pInt(r, a[0]), pInt(r, a[1])
 			if x > y || y-x < 0 || y-x > 1<<60 {
@@ -329,6 +341,11 @@ func init() {
 			}
 			return string(b)
 		},
+		"nastav_ikonu":   func(a []V, r *Pozice) V { return nil },
+		"obrazek_nacti":  func(a []V, r *Pozice) V { return nil },
+		"cti_kus":        func(a []V, r *Pozice) V { return nil },
+		"delka_bajtu":    func(a []V, r *Pozice) V { return int64(len(pTxt(r, a[0]))) },
+		"docasna_slozka": func(a []V, r *Pozice) V { return os.TempDir() + "/" },
 		"zapis_soubor": func(a []V, r *Pozice) V {
 			m := os.O_TRUNC
 			if a[2] == true {
